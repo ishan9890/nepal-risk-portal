@@ -1,9 +1,9 @@
-import RiskMap from "@/components/RiskMap";
+import MapShell from "@/components/MapShell";
 
 export default function Home() {
   return (
     <main className="h-screen w-screen">
-      <RiskMap />
+      <MapShell />
     </main>
   );
 }

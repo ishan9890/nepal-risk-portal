@@ -3,18 +3,28 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+import { API } from "@/lib/api";
 
 const PRESETS: Record<string, [number, number, number, number]> = {
   "All Nepal": [80.0, 26.3, 88.2, 30.5],
   "Kathmandu Valley": [85.2, 27.6, 85.5, 27.8],
 };
 
-export default function RiskMap() {
+type Props = {
+  selectedCode: string | null;
+  onSelect: (code: string) => void;
+};
+
+export default function RiskMap({ selectedCode, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const onSelectRef = useRef(onSelect);
   const [status, setStatus] = useState("Loading map...");
+
+  // Keep a ref to the latest callback (the map's click handler is created once).
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -38,7 +48,7 @@ export default function RiskMap() {
       },
     });
     mapRef.current = map;
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.NavigationControl(), "bottom-left");
 
     map.on("load", async () => {
       try {
@@ -54,7 +64,7 @@ export default function RiskMap() {
           type: "fill",
           source: "wards",
           paint: {
-            "fill-opacity": 0.6,
+            "fill-opacity": 0.75,
             "fill-color": [
               "interpolate",
               ["linear"],
@@ -73,17 +83,18 @@ export default function RiskMap() {
           source: "wards",
           paint: { "line-color": "#444", "line-width": 0.6 },
         });
+        // Thick outline for the selected ward (the filter matches nothing at first)
+        map.addLayer({
+          id: "wards-selected",
+          type: "line",
+          source: "wards",
+          filter: ["==", ["get", "unit_code"], ""],
+          paint: { "line-color": "#111827", "line-width": 3 },
+        });
 
         map.on("click", "wards-fill", (e) => {
-          const props = e.features?.[0]?.properties;
-          if (!props) return;
-          const box = document.createElement("div");
-          const title = document.createElement("strong");
-          title.textContent = `${props.name_en} / ${props.name_ne}`;
-          const info = document.createElement("div");
-          info.textContent = `Flood risk: ${props.flood_score} | Population: ${props.population}`;
-          box.append(title, info);
-          new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+          const code = e.features?.[0]?.properties?.unit_code;
+          if (code) onSelectRef.current(code as string);
         });
         map.on("mouseenter", "wards-fill", () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", "wards-fill", () => (map.getCanvas().style.cursor = ""));
@@ -99,6 +110,13 @@ export default function RiskMap() {
       map.remove();
     };
   }, []);
+
+  // Highlight whichever ward is selected
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.getLayer("wards-selected")) return;
+    map.setFilter("wards-selected", ["==", ["get", "unit_code"], selectedCode ?? ""]);
+  }, [selectedCode]);
 
   const jumpTo = (bbox: [number, number, number, number]) => {
     mapRef.current?.fitBounds(

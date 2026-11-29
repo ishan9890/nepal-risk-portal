@@ -12,7 +12,8 @@
     "maplibre-gl": "^4.7.1",
     "next": "15.5.29",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "recharts": "^3.11.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

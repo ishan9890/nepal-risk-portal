@@ -24,3 +24,25 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+/* MapLibre popup: solid background, dark readable text */
+.maplibregl-popup-content {
+  background: #ffffff;
+  color: #111827;
+  opacity: 1;
+  padding: 10px 14px;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  line-height: 1.4;
+  min-width: 190px;
+}
+.maplibregl-popup-tip {
+  opacity: 1;
+}
+.maplibregl-popup-close-button {
+  color: #374151;
+  font-size: 18px;
+}
+body {
+  font-family: var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+}
