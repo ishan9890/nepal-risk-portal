@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { API } from "@/lib/api";
+import { computeScore, type Weights } from "@/lib/risk";
+
 
 const PRESETS: Record<string, [number, number, number, number]> = {
   "All Nepal": [80.0, 26.3, 88.2, 30.5],
@@ -13,12 +15,17 @@ const PRESETS: Record<string, [number, number, number, number]> = {
 type Props = {
   selectedCode: string | null;
   onSelect: (code: string) => void;
+  weights: Weights;
 };
 
-export default function RiskMap({ selectedCode, onSelect }: Props) {
+export default function RiskMap({ selectedCode, onSelect, weights }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onSelectRef = useRef(onSelect);
+    const weightsRef = useRef(weights);
+  weightsRef.current = weights;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const baseDataRef = useRef<any>(null);
   const [status, setStatus] = useState("Loading map...");
 
   // Keep a ref to the latest callback (the map's click handler is created once).
@@ -124,7 +131,27 @@ export default function RiskMap({ selectedCode, onSelect }: Props) {
       { padding: 40, duration: 1200 }
     );
   };
+    const applyWeights = (w: Weights) => {
+    const map = mapRef.current;
+    const base = baseDataRef.current;
+    const source = map?.getSource("wards") as maplibregl.GeoJSONSource | undefined;
+    if (!source || !base) return;
 
+    const features = base.features.map((f: any) => {
+      let ind = f.properties.indicator_breakdown;
+      if (typeof ind === "string") ind = JSON.parse(ind);
+      return {
+        ...f,
+        properties: { ...f.properties, risk_score: computeScore(ind, w) },
+      };
+    });
+    source.setData({ type: "FeatureCollection", features });
+  };
+
+  useEffect(() => {
+    applyWeights(weightsRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weights]);
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />

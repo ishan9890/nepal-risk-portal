@@ -16,7 +16,8 @@ LIST_SQL = text("""
     SELECT a.unit_code, a.name_en, a.name_ne, a.admin_level, a.parent_code,
            a.population,
            ST_AsGeoJSON(a.geom, 6) AS geometry,
-           r.flood_score, r.landslide_score, r.earthquake_score
+           r.flood_score, r.landslide_score, r.earthquake_score,
+           r.indicator_breakdown
     FROM admin_units a
     LEFT JOIN ward_risk_profiles r ON r.unit_code = a.unit_code
     WHERE a.admin_level = :level

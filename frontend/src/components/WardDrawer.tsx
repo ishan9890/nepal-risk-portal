@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON, type WardDetail, type Weather } from "@/lib/api";
+import { computeScore, type Weights } from "@/lib/risk";
 
 const npr = new Intl.NumberFormat("en-IN");
 
@@ -30,9 +31,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-type Props = { code: string | null; onClose: () => void };
+type Props = { code: string | null; onClose: () => void; weights: Weights };
 
-export default function WardDrawer({ code, onClose }: Props) {
+export default function WardDrawer({ code, onClose, weights }: Props) {
   const [detail, setDetail] = useState<WardDetail | null>(null);
   const [weather, setWeather] = useState<Weather | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export default function WardDrawer({ code, onClose }: Props) {
 
   if (!code) return null;
 
-  const score = detail?.risk?.flood_score ?? null;
+  const score = computeScore(detail?.risk?.indicator_breakdown ?? null, weights);
   const level = riskLevel(score);
 
   // Group incidents by year for the chart
