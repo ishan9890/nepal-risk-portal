@@ -7,6 +7,7 @@ from app.config import settings
 from app.routers import admin_units, health
 from app.session import engine
 from app.routers import admin_units, health, weather
+from app.routers import admin_units, documents, health, weather
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,3 +31,4 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(admin_units.router, prefix="/api/v1")
 app.include_router(weather.router, prefix="/api/v1")
+app.include_router(documents.router, prefix="/api/v1")

@@ -70,3 +70,11 @@ def test_classify_rainfall():
     assert classify_rainfall(60) == "moderate"
     assert classify_rainfall(150) == "high"
     assert classify_rainfall(250) == "extreme"
+
+def test_to_pgvector_format():
+    from app.services.embeddings import to_pgvector
+    assert to_pgvector([0.5, -1]) == "[0.50000000,-1.00000000]"
+
+
+def test_document_search_requires_a_query(client):
+    assert client.get("/api/v1/documents/search").status_code == 422

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
 
     database_url: str
     cors_origins: list[str] = ["http://localhost:3000"]
+    gemini_api_key: str = ""
+    embed_model: str = "gemini-embedding-001"
+    embed_dim: int = 1536
 
 
 settings = Settings()
