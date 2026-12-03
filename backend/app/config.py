@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     embed_model: str = "gemini-embedding-001"
     embed_dim: int = 1536
+    gen_model: str = "gemini-3.8-flash"
+    min_similarity: float = 0.5
+    retrieval_k: int = 4
+    gen_fallback_model: str = ""
 
 
 settings = Settings()
