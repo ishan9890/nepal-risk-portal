@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getJSON, type WardDetail, type Weather } from "@/lib/api";
 import { computeScore, type Weights } from "@/lib/risk";
+import BriefPanel from "./BriefPanel";
 
 const npr = new Intl.NumberFormat("en-IN");
 
@@ -137,6 +138,7 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
               <p className="text-sm text-gray-600">Loading forecast...</p>
             )}
           </section>
+          <BriefPanel key={detail.unit.unit_code} code={detail.unit.unit_code} />
 
           {/* Terrain */}
           {detail.risk && (

@@ -38,7 +38,7 @@ export default function WeightPanel({ weights, onChange }: Props) {
         </label>
       ))}
       <p className="mt-1 text-[11px] text-gray-500">
-        Percentages show each factor's share of the total. Demo data.
+        Percentages show each factor&apos;s share of the total. Demo data.
       </p>
     </div>
   );

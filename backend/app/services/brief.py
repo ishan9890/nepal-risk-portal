@@ -187,6 +187,10 @@ def build_data_block(ctx: dict[str, Any], weather: dict[str, Any] | None,
             f"TERRAIN: river distance {r['river_distance_m']} m, mean slope {r['mean_slope_deg']} deg, "
             f"impervious surface {r['impervious_surface_pct']}%",
         ]
+        scores = {"flood": r["flood_score"], "landslide": r["landslide_score"],
+                  "earthquake": r["earthquake_score"]}
+        ranked = sorted(((k, v) for k, v in scores.items() if v is not None), key=lambda kv: -kv[1])
+        lines.append("HAZARD RANKING (highest first): " + ", ".join(f"{k} {v}" for k, v in ranked))
     else:
         lines.append("RISK SCORES: none available for this unit")
     if weather:

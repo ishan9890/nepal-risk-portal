@@ -11,6 +11,13 @@ const PRESETS: Record<string, [number, number, number, number]> = {
   "All Nepal": [80.0, 26.3, 88.2, 30.5],
   "Kathmandu Valley": [85.2, 27.6, 85.5, 27.8],
 };
+type WardFeature = {
+  type: "Feature";
+  id?: string | number;
+  geometry: GeoJSON.Geometry;
+  properties: Record<string, unknown>;
+};
+type WardCollection = { type: "FeatureCollection"; features: WardFeature[] };
 
 type Props = {
   selectedCode: string | null;
@@ -25,7 +32,7 @@ export default function RiskMap({ selectedCode, onSelect, weights }: Props) {
     const weightsRef = useRef(weights);
   weightsRef.current = weights;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const baseDataRef = useRef<any>(null);
+  const baseDataRef = useRef<WardCollection | null>(null);
   const [status, setStatus] = useState("Loading map...");
 
   // Keep a ref to the latest callback (the map's click handler is created once).
@@ -131,26 +138,23 @@ export default function RiskMap({ selectedCode, onSelect, weights }: Props) {
       { padding: 40, duration: 1200 }
     );
   };
-    const applyWeights = (w: Weights) => {
+      const applyWeights = (w: Weights) => {
     const map = mapRef.current;
     const base = baseDataRef.current;
     const source = map?.getSource("wards") as maplibregl.GeoJSONSource | undefined;
     if (!source || !base) return;
 
-    const features = base.features.map((f: any) => {
-      let ind = f.properties.indicator_breakdown;
+    const features = base.features.map((f) => {
+      let ind: unknown = f.properties.indicator_breakdown;
       if (typeof ind === "string") ind = JSON.parse(ind);
-      return {
-        ...f,
-        properties: { ...f.properties, risk_score: computeScore(ind, w) },
-      };
+      const score = computeScore((ind ?? null) as Record<string, number> | null, w);
+      return { ...f, properties: { ...f.properties, risk_score: score } };
     });
     source.setData({ type: "FeatureCollection", features });
   };
 
   useEffect(() => {
-    applyWeights(weightsRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    applyWeights(weights);
   }, [weights]);
   return (
     <div className="relative h-full w-full">
