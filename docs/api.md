@@ -1,0 +1,37 @@
+# API and database reference
+
+## API reference
+
+Base path: `/api/v1`
+
+| Method and path | Description |
+|---|---|
+| `GET /health` | Server and database status, PostGIS version |
+| `GET /admin-units?level=ward&parent_code=...&simplify=...` | GeoJSON FeatureCollection with risk scores and indicator breakdown. `level` is `province`, `district`, `municipality` or `ward`. `simplify` (optional, 0 to 0.01 degrees) simplifies the outlines; the map uses `0.0003`, about 30 m. |
+| `GET /admin-units/locate?lat=..&lon=..` | Most specific unit containing a point (404 if none) |
+| `GET /admin-units/{unit_code}` | Unit details, risk profile, incident summary and 20 most recent incidents |
+| `GET /weather/{unit_code}` | 24, 48 and 72 hour rainfall (mm) and alert level from Open-Meteo, cached 30 minutes. Returns `503` if the service is unreachable. |
+| `GET /documents/search?q=..&language=en\|ne&limit=5` | Vector search over `drr_documents` |
+
+Notes:
+
+- Unit codes follow the Survey Department scheme: `NP03` is Bagmati Province, `NP0327` Kathmandu District, `NP0327101` Kathmandu Metropolitan City and `NP0327101-04` its ward 4.
+- Responses over 1 KB are gzip-compressed.
+- `lat` and `lon` are validated (latitude -90 to 90, longitude -180 to 180). Longitude is the x coordinate in PostGIS.
+- Rainfall alert thresholds (50, 100 and 200 mm over 48 h) are illustrative, not official.
+- Vector search always returns the closest items even when nothing is relevant, so downstream features must apply a minimum similarity.
+
+---
+
+## Database schema
+
+| Table | Purpose |
+|---|---|
+| `admin_units` | Provinces, districts, municipalities (palikas) and wards. `geom` is `MULTIPOLYGON` in SRID 4326 with a GiST index. |
+| `ward_risk_profiles` | Flood, landslide and earthquake scores, terrain metrics and the JSONB `indicator_breakdown` (six values from 0 to 1) |
+| `disaster_incidents` | Historical incidents with casualty and loss figures and a point geometry |
+| `citizen_reports` | Crowdsourced hazard reports with AI classification fields (table exists, feature not built) |
+| `drr_documents` | Text chunks with `VECTOR(1536)` embeddings for retrieval |
+
+`unit_code` links the tables. Migrations live in `backend/alembic/versions`. The schema `boundary_backup` holds the synthetic units saved by the boundary import (see [Backend](setup.md#3-backend)).
+
