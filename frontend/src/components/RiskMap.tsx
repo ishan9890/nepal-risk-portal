@@ -58,7 +58,15 @@ export default function RiskMap({ selectedCode, onSelect, weights }: Props) {
             attribution: "© OpenStreetMap contributors",
           },
         },
-        layers: [{ id: "osm", type: "raster", source: "osm" }],
+        layers: [
+          {
+            id: "osm",
+            type: "raster",
+            source: "osm",
+            // A little extra contrast keeps street and place labels crisp under the risk colours.
+            paint: { "raster-contrast": 0.2 },
+          },
+        ],
       },
     });
     mapRef.current = map;
@@ -79,7 +87,9 @@ export default function RiskMap({ selectedCode, onSelect, weights }: Props) {
           type: "fill",
           source: "wards",
           paint: {
-            "fill-opacity": 0.75,
+            // Strong colours for the national view, lighter when zoomed in so the
+            // street and place labels underneath stay readable.
+            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, 0.7, 12, 0.45, 15, 0.3],
             "fill-color": [
               "interpolate",
               ["linear"],
