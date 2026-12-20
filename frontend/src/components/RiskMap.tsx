@@ -66,7 +66,8 @@ export default function RiskMap({ selectedCode, onSelect, weights }: Props) {
 
     map.on("load", async () => {
       try {
-        const res = await fetch(`${API}/admin-units?level=ward`);
+        // Simplified outlines (about 30 m) keep the nationwide ward layer small.
+        const res = await fetch(`${API}/admin-units?level=ward&simplify=0.0003`);
         if (!res.ok) throw new Error(`API returned ${res.status}`);
         const wards = await res.json();
         if (cancelled) return;

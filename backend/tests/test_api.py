@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_health(client):
     r = client.get("/api/v1/health")
     assert r.status_code == 200
@@ -5,12 +8,27 @@ def test_health(client):
     assert "3." in r.json()["postgis"]
 
 
+# Codes follow the Survey Department scheme: NP03 is Bagmati Province, NP0327
+# Kathmandu District, NP0327101 Kathmandu Metropolitan City and NP0327101-04
+# its ward 4.
+KATHMANDU_MC = "NP0327101"
+BHAKTAPUR_MUNICIPALITY = "NP0326303"
+
+
+@pytest.mark.parametrize("level,count", [("province", 7), ("district", 77), ("municipality", 753)])
+def test_official_unit_counts(client, level, count):
+    r = client.get("/api/v1/admin-units", params={"level": level, "simplify": 0.01})
+    assert r.status_code == 200
+    assert len(r.json()["features"]) == count
+
+
 def test_list_wards_is_valid_geojson(client):
-    r = client.get("/api/v1/admin-units", params={"level": "ward"})
+    r = client.get("/api/v1/admin-units", params={"level": "ward", "simplify": 0.001})
     assert r.status_code == 200
     body = r.json()
     assert body["type"] == "FeatureCollection"
-    assert len(body["features"]) == 71
+    # Nepal has 6,743 wards; a few are missing from OpenStreetMap.
+    assert 6600 <= len(body["features"]) <= 6743
     feature = body["features"][0]
     assert feature["geometry"]["type"] == "MultiPolygon"
     assert feature["properties"]["flood_score"] is not None
@@ -19,9 +37,22 @@ def test_list_wards_is_valid_geojson(client):
 def test_list_filtered_by_parent(client):
     r = client.get(
         "/api/v1/admin-units",
-        params={"level": "ward", "parent_code": "NP-M-BHAKTAPUR"},
+        params={"level": "ward", "parent_code": BHAKTAPUR_MUNICIPALITY},
     )
-    assert len(r.json()["features"]) == 10
+    codes = [f["id"] for f in r.json()["features"]]
+    assert codes == [f"{BHAKTAPUR_MUNICIPALITY}-{n:02d}" for n in range(1, 11)]
+
+
+def test_simplify_reduces_the_geometry(client):
+    params = {"level": "municipality", "parent_code": "NP0327"}
+    full = client.get("/api/v1/admin-units", params=params).content
+    simple = client.get("/api/v1/admin-units", params={**params, "simplify": 0.001}).content
+    assert len(simple) < len(full) / 2
+
+
+def test_simplify_out_of_range_is_rejected(client):
+    r = client.get("/api/v1/admin-units", params={"level": "ward", "simplify": 1})
+    assert r.status_code == 422
 
 
 def test_invalid_level_is_rejected(client):
@@ -30,18 +61,21 @@ def test_invalid_level_is_rejected(client):
 
 
 def test_locate_returns_a_ward(client):
-    # A point well inside a ward, not on an edge.
+    # A point well inside Kathmandu ward 11 (Thapathali), not on an edge.
     r = client.get("/api/v1/admin-units/locate", params={"lat": 27.6930, "lon": 85.3250})
     assert r.status_code == 200
     assert r.json()["admin_level"] == "ward"
-    assert r.json()["parent_code"] == "NP-M-KATHMANDU-MC"
+    assert r.json()["unit_code"] == f"{KATHMANDU_MC}-11"
+    assert r.json()["parent_code"] == KATHMANDU_MC
 
 
 def test_locate_on_ward_edge_still_returns_a_ward(client):
-    # Regression test for the boundary bug we hit in the seed script.
-    r = client.get("/api/v1/admin-units/locate", params={"lat": 27.6930, "lon": 85.3200})
+    # A vertex shared by Kathmandu wards 11, 28 and 29. Regression test for
+    # points on an edge resolving to the municipality instead of a ward.
+    r = client.get("/api/v1/admin-units/locate", params={"lat": 27.6983173, "lon": 85.3215809})
     assert r.status_code == 200
     assert r.json()["admin_level"] == "ward"
+    assert r.json()["parent_code"] == KATHMANDU_MC
 
 
 def test_locate_outside_nepal_is_404(client):
@@ -50,11 +84,17 @@ def test_locate_outside_nepal_is_404(client):
 
 
 def test_unit_detail(client):
-    r = client.get("/api/v1/admin-units/NP-M-KATHMANDU-MC")
+    r = client.get(f"/api/v1/admin-units/{KATHMANDU_MC}")
     assert r.status_code == 200
     body = r.json()
-    assert body["unit"]["name_ne"] == "काठमाडौं महानगरपालिका"
+    assert body["unit"]["name_en"] == "Kathmandu Metropolitan City"
+    assert body["unit"]["name_ne"].endswith("महानगरपालिका")
+    assert body["unit"]["parent_code"] == "NP0327"
     assert body["incident_summary"]["incidents"] > 0
+
+
+def test_synthetic_units_are_gone(client):
+    assert client.get("/api/v1/admin-units/NP-M-KATHMANDU-MC").status_code == 404
 
 
 def test_unknown_unit_is_404(client):
