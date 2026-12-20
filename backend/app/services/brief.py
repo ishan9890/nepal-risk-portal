@@ -179,7 +179,7 @@ def build_data_block(ctx: dict[str, Any], weather: dict[str, Any] | None,
                      chunks: dict[str, dict[str, Any]], local_n: int) -> str:
     u, r, s = ctx["unit"], ctx["risk"], ctx["summary"]
     lines = ["<data>", f"WARD: {clean(u['name_en'])} / {clean(u['name_ne'] or '')} (code {u['unit_code']})",
-             f"POPULATION: {u['population']}"]
+             f"POPULATION: {u['population'] if u['population'] is not None else 'unknown'}"]
     if r:
         lines += [
             f"RISK SCORES (demo, 0-100): flood {r['flood_score']}, landslide {r['landslide_score']}, "
