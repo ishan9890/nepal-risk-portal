@@ -23,3 +23,5 @@ Thumbs.db
 
 # Editor
 .vscode/
+# Downloaded boundary sources (re-created by etl.import_boundaries)
+backend/data/
