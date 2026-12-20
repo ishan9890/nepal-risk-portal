@@ -244,11 +244,7 @@ Create `frontend/.env.local`:
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
 ```
 
-MapLibre must be v4. The newest major versions failed to load their web worker under Next.js:
-
-```
-npm install maplibre-gl@4
-```
+All frontend packages are pinned to exact versions in `package.json`, so `npm install` gives the same versions that were tested. MapLibre is pinned to v4 on purpose: the newest major versions failed to load their web worker under Next.js. Do not upgrade it without testing the map.
 
 ---
 
@@ -359,7 +355,18 @@ cd backend
 pytest -v
 ```
 
-The tests run against your real Supabase database and cover health, GeoJSON output, parent filtering, input validation (`422`), point lookup including a ward-edge regression test, 404 handling, rainfall classification and the pgvector text format. They do not call Google.
+There are two groups of tests:
+
+- `tests/test_api.py` runs against your real Supabase database and covers health, GeoJSON output, parent filtering, input validation (`422`), point lookup including a ward-edge regression test, 404 handling, rainfall classification and the pgvector text format. It does not call Google.
+- `tests/test_ward_brief.py` covers the AI ward brief (`POST /api/v1/ai/ward-brief`) and the Gemini client. Gemini, the rainfall API and the database are replaced with fakes, so these tests need no network, no API key and no database. They check grounding of the prompt, citation mapping, the shelter guardrail, bilingual retrieval, data gaps, the retry on invalid model output, error codes (`404`, `422`, `502`, `503`) and the fallback to the second model.
+
+To run only the offline tests:
+
+```
+pytest tests/test_ward_brief.py -v
+```
+
+Backend dependencies are pinned to exact versions in `requirements.txt`.
 
 Manual checklist:
 
@@ -383,6 +390,7 @@ Continuous integration and frontend tests are not set up yet.
 | `KeyError: 'DATABASE_URL'` | `.env` is missing or not inside `backend`. |
 | `ModuleNotFoundError: No module named 'app'` or `'etl'` | Run commands from the `backend` folder; run scripts as `python -m etl.seed`. |
 | Seed incident lands on the municipality, not a ward | Point on a shared ward edge. Fixed by the `ST_DWithin` tolerance and `unit_code` tie-break. |
+| `test_api.py` fails with a connection error | Those tests need the Supabase database. Check `DATABASE_URL` in `backend/.env` and that the project is not paused. |
 | `pytest` reports `collected 0 items` | Test files must be named `test_*.py` inside `backend/tests` and functions must start with `test_`. |
 | Next.js: "Export default doesn't exist in target module" for `maplibre-gl` | The newest MapLibre dropped the default export. Pin v4 with `npm install maplibre-gl@4`. |
 | Browser: "Worker failed to load" | Same cause. Pin `maplibre-gl@4`, delete `.next`, restart `npm run dev`. |
