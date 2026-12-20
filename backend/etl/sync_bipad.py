@@ -55,7 +55,7 @@ def main() -> None:
     except (httpx.HTTPError, ValueError) as exc:
         print(f"BIPAD unreachable ({exc}). Falling back to bundled sample data.")
         from etl.seed import main as seed_main
-        seed_main()
+        seed_main([])
         return
 
     rows = [r for r in (to_row(i) for i in records) if r and r["incident_date"]]

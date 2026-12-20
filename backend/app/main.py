@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import settings
 from app.routers import admin_units, health
@@ -28,6 +29,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# The nationwide ward layer is several megabytes of GeoJSON; gzip shrinks it
+# to roughly a quarter.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(admin_units.router, prefix="/api/v1")
