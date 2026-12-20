@@ -262,6 +262,8 @@ npm install maplibre-gl@4
 | `GEMINI_API_KEY` | For AI features | Google AI Studio key |
 | `EMBED_MODEL` | No | Default `gemini-embedding-001` |
 | `EMBED_DIM` | No | Default `1536`. Must match the `VECTOR(1536)` column. |
+| `GEN_MODEL` | No | Model for the ward brief. Default `gemini-3.8-flash`. |
+| `GEN_FALLBACK_MODEL` | No | Tried when the main model is overloaded or rate-limited. Empty by default; `gemini-3.5-flash-lite` is a good choice. |
 | `CORS_ORIGINS` | No | Allowed frontend origins. Default `["http://localhost:3000"]` |
 
 Rules: no quotes, no spaces around `=`, no square brackets.
