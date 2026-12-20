@@ -1,9 +1,14 @@
 """
-Seed the database with sample Nepal data.
+Seed synthetic ward risk profiles and the sample incidents.
 
-Run from the backend folder with:   python -m etl.seed
+Run from the backend folder, after python -m etl.import_boundaries:
+    python -m etl.seed
 It is IDEMPOTENT: running it many times gives the same result (no duplicates).
+
+The old rectangle boundaries in seed_data/admin_hierarchy.json are kept for
+offline development and load only with --synthetic-boundaries.
 """
+import argparse
 import json
 import os
 import random
@@ -20,11 +25,11 @@ load_dotenv(BACKEND_DIR / ".env")
 # ---------------------------------------------------------------------------
 # 1. Database connection
 # ---------------------------------------------------------------------------
-def get_engine():
+def get_engine(**kwargs):
     url = os.environ["DATABASE_URL"]
     # Use the synchronous psycopg2 driver; a one-off script doesn't need async.
     url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
-    return create_engine(url)
+    return create_engine(url, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -212,20 +217,37 @@ UPSERT_INCIDENT = text("""
 # ---------------------------------------------------------------------------
 # 6. Main
 # ---------------------------------------------------------------------------
-def main() -> None:
-    hierarchy = json.loads((SEED_DIR / "admin_hierarchy.json").read_text(encoding="utf-8"))
-    incidents = json.loads((SEED_DIR / "incidents.json").read_text(encoding="utf-8"))
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Seed risk profiles and sample incidents.")
+    parser.add_argument(
+        "--synthetic-boundaries", action="store_true",
+        help="also load the old rectangle boundaries from seed_data/admin_hierarchy.json "
+             "(offline development only; real boundaries come from etl.import_boundaries)",
+    )
+    args = parser.parse_args(argv)
 
-    units = build_admin_units(hierarchy)
-    ward_codes = [u["unit_code"] for u in units if u["admin_level"] == "ward"]
-    risk_rows = [make_risk_profile(code) for code in ward_codes]
+    incidents = json.loads((SEED_DIR / "incidents.json").read_text(encoding="utf-8"))
     incident_rows = [{**i, "raw_payload": json.dumps(i)} for i in incidents]
 
     engine = get_engine()
     # engine.begin() = ONE transaction: everything succeeds together, or nothing is saved.
     with engine.begin() as conn:
-        conn.execute(UPSERT_UNIT, units)
-        conn.execute(UPSERT_RISK, risk_rows)
+        if args.synthetic_boundaries:
+            hierarchy = json.loads((SEED_DIR / "admin_hierarchy.json").read_text(encoding="utf-8"))
+            conn.execute(UPSERT_UNIT, build_admin_units(hierarchy))
+
+        if not conn.execute(text("SELECT count(*) FROM admin_units")).scalar():
+            print("No boundaries loaded. Run python -m etl.import_boundaries first.")
+            return
+
+        # One synthetic risk profile for every ward that has none yet.
+        ward_codes = conn.execute(text("""
+            SELECT a.unit_code FROM admin_units a
+            LEFT JOIN ward_risk_profiles r ON r.unit_code = a.unit_code
+            WHERE a.admin_level = 'ward' AND r.unit_code IS NULL
+        """)).scalars().all()
+        if ward_codes:
+            conn.execute(UPSERT_RISK, [make_risk_profile(code) for code in ward_codes])
         conn.execute(UPSERT_INCIDENT, incident_rows)
 
         print("Rows now in the database:")
