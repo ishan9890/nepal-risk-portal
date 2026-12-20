@@ -1,6 +1,6 @@
 # Nepal Ward-Level Disaster, Flood & Urban Risk Intelligence Portal
 
-An interactive web portal that maps flood, landslide and earthquake risk down to the ward level across Nepal. It combines spatial boundaries, historical disaster records, live rainfall forecasts and (in progress) a bilingual AI preparedness copilot.
+An interactive web portal that maps flood, landslide and earthquake risk down to the ward level across Nepal. It combines spatial boundaries, historical disaster records, live rainfall forecasts and a bilingual AI preparedness brief for each ward.
 
 > **Status: work in progress.** The map, spatial API, weather, drawer, risk sliders and incident sync work. The AI copilot, citizen reporting, admin triage and offline mode are not built yet. See [Project status](#project-status).
 
@@ -43,7 +43,8 @@ An interactive web portal that maps flood, landslide and earthquake risk down to
 | Ward Intelligence Drawer (rainfall, terrain, incident chart) | Done |
 | Interactive risk weight sliders | Done |
 | Embeddings service, sample documents, vector search | Code written, being verified |
-| Bilingual AI ward brief (`POST /api/v1/ai/ward-brief`) | Not started |
+| Bilingual AI ward brief (`POST /api/v1/ai/ward-brief`) | Done |
+| AI preparedness brief in the Ward Intelligence Drawer | Done |
 | Province to ward drill-down | Not started |
 | Citizen hazard reporting with deduplication and AI triage | Not started |
 | Admin triage dashboard | Not started |
@@ -63,7 +64,7 @@ An interactive web portal that maps flood, landslide and earthquake risk down to
 | Database | PostgreSQL with PostGIS and pgvector, hosted on Supabase |
 | Migrations | Alembic |
 | External data | Open-Meteo (forecast), BIPAD Portal (incidents) |
-| AI | Google Gemini embeddings (retrieval); generation step planned |
+| AI | Google Gemini: embeddings for retrieval, generation for the grounded ward brief |
 | Testing | pytest, httpx |
 
 Planned but not yet used: Redis with a job worker, MinIO or Supabase Storage for photos, Docker Compose.
@@ -78,7 +79,7 @@ Planned but not yet used: Redis with a job worker, MinIO or Supabase Storage for
    |  fetch() over HTTP
    v
  FastAPI (localhost:8000)  --->  Open-Meteo (rainfall forecast)
-   |                       --->  Gemini API (embeddings)
+   |                       --->  Gemini API (embeddings, ward brief)
    |  async SQL
    v
  Supabase PostgreSQL
@@ -404,15 +405,15 @@ Continuous integration and frontend tests are not set up yet.
 
 ## Roadmap
 
+Completed: `POST /api/v1/ai/ward-brief` (structured JSON with risk summary, prioritized actions, safe-zone guidance, citations, and an explicit "no records" statement instead of invented shelters) and the bilingual (English, Nepali) brief in the drawer.
+
 1. Verify document search (embeddings, `seed_docs`, similarity thresholds)
-2. `POST /api/v1/ai/ward-brief`: structured JSON with risk summary, prioritized actions, safe-zone guidance, citations, and an explicit "no records" statement instead of invented shelters
-3. Bilingual (English, Nepali) brief UI in the drawer
-4. Province to district to municipality to ward drill-down and the Terai and Hill-zone presets
-5. Citizen hazard reporting: map pin, `ST_Contains` ward resolution, 250 m and 3 hour deduplication, photo upload, multimodal AI triage
-6. Protected admin triage dashboard (`/admin/triage`)
-7. PWA service worker for offline ward profiles, checklists and helpline numbers
-8. Real data: Open Knowledge Nepal boundaries, Urban Atlas Nepal indicators, real DRR documents with PDF chunking
-9. Docker Compose, CI, and deployment (frontend and backend hosting, production tile provider, HTTPS)
+2. Province to district to municipality to ward drill-down and the Terai and Hill-zone presets
+3. Citizen hazard reporting: map pin, `ST_Contains` ward resolution, 250 m and 3 hour deduplication, photo upload, multimodal AI triage
+4. Protected admin triage dashboard (`/admin/triage`)
+5. PWA service worker for offline ward profiles, checklists and helpline numbers
+6. Real data: Open Knowledge Nepal boundaries, Urban Atlas Nepal indicators, real DRR documents with PDF chunking
+7. Docker Compose, CI, and deployment (frontend and backend hosting, production tile provider, HTTPS)
 
 ---
 
