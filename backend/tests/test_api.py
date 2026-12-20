@@ -70,12 +70,12 @@ def test_locate_returns_a_ward(client):
 
 
 def test_locate_on_ward_edge_still_returns_a_ward(client):
-    # A vertex shared by Kathmandu wards 10 and 11. Regression test for points
-    # on an edge resolving to the municipality instead of a ward.
-    r = client.get("/api/v1/admin-units/locate", params={"lat": 27.6867162, "lon": 85.3245386})
+    # A vertex shared by Kathmandu wards 11, 28 and 29. Regression test for
+    # points on an edge resolving to the municipality instead of a ward.
+    r = client.get("/api/v1/admin-units/locate", params={"lat": 27.6983173, "lon": 85.3215809})
     assert r.status_code == 200
     assert r.json()["admin_level"] == "ward"
-    assert r.json()["unit_code"] in (f"{KATHMANDU_MC}-10", f"{KATHMANDU_MC}-11")
+    assert r.json()["parent_code"] == KATHMANDU_MC
 
 
 def test_locate_outside_nepal_is_404(client):

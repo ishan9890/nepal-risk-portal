@@ -15,10 +15,10 @@ Level = Literal["province", "district", "municipality", "ward"]
 LIST_SQL = text("""
     SELECT a.unit_code, a.name_en, a.name_ne, a.admin_level, a.parent_code,
            a.population,
-           ST_AsGeoJSON(
+           ST_AsGeoJSON(ST_Multi(
                CASE WHEN CAST(:tolerance AS float8) > 0
                     THEN ST_SimplifyPreserveTopology(a.geom, CAST(:tolerance AS float8))
-                    ELSE a.geom END, 6) AS geometry,
+                    ELSE a.geom END), 6) AS geometry,
            r.flood_score, r.landslide_score, r.earthquake_score,
            r.indicator_breakdown
     FROM admin_units a
