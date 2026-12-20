@@ -15,7 +15,10 @@ Level = Literal["province", "district", "municipality", "ward"]
 LIST_SQL = text("""
     SELECT a.unit_code, a.name_en, a.name_ne, a.admin_level, a.parent_code,
            a.population,
-           ST_AsGeoJSON(a.geom, 6) AS geometry,
+           ST_AsGeoJSON(
+               CASE WHEN CAST(:tolerance AS float8) > 0
+                    THEN ST_SimplifyPreserveTopology(a.geom, CAST(:tolerance AS float8))
+                    ELSE a.geom END, 6) AS geometry,
            r.flood_score, r.landslide_score, r.earthquake_score,
            r.indicator_breakdown
     FROM admin_units a
@@ -30,9 +33,15 @@ LIST_SQL = text("""
 async def list_units(
     level: Level = Query(..., description="Administrative level"),
     parent_code: str | None = Query(None, description="Only children of this unit"),
+    simplify: float = Query(
+        0, ge=0, le=0.01,
+        description="Simplify outlines to this tolerance in degrees (0.0001 is about 10 m). "
+                    "0 returns the full detail.",
+    ),
     session: AsyncSession = Depends(get_session),
 ):
-    rows = (await session.execute(LIST_SQL, {"level": level, "parent": parent_code})).mappings().all()
+    params = {"level": level, "parent": parent_code, "tolerance": simplify}
+    rows = (await session.execute(LIST_SQL, params)).mappings().all()
     features = [
         {
             "type": "Feature",
