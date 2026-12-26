@@ -36,6 +36,14 @@ body {
   line-height: 1.4;
   min-width: 190px;
 }
+/* Name shown while hovering over an area: compact, and never in the way of a click */
+.unit-tooltip {
+  pointer-events: none;
+}
+.unit-tooltip .maplibregl-popup-content {
+  min-width: 0;
+  padding: 4px 8px;
+}
 .maplibregl-popup-tip {
   opacity: 1;
 }
