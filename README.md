@@ -4,7 +4,7 @@
 
 Nepal Risk Portal is an interactive web map that shows disaster risk for every ward in Nepal. It brings administrative boundaries, historical disaster records, live rainfall forecasts and an AI-generated preparedness brief together in one place, in English and Nepali.
 
-![Nationwide ward map of Nepal coloured by composite risk](docs/images/map-nepal.jpg)
+![Map of Nepal divided into its seven provinces, ready to drill down](docs/images/map-nepal.jpg)
 
 > [!WARNING]
 > **This is a work in progress and not an official risk assessment.** The administrative boundaries are real, but the risk scores, terrain metrics and guidance documents are still **synthetic placeholders** used for development. Do not use this portal for real emergency decisions.
@@ -25,8 +25,8 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 ## Key features
 
-- **Nationwide ward map.** All 7 provinces, 77 districts, 753 local levels (palikas) and 6,709 wards, drawn as a colour-coded choropleth with MapLibre.
-- **Adjustable risk model.** Six sliders change how much each factor counts. The map recolours instantly because the score is computed in the browser.
+- **Province to ward drill-down.** Click through all 7 provinces, 77 districts and 753 local levels (palikas) down to 6,709 wards, and use the breadcrumb to step back up. Each click loads only the area you open. Wards are drawn as a colour-coded choropleth; larger areas stay neutral because they have no score.
+- **Adjustable risk model.** Six sliders change how much each factor counts. The open wards recolour instantly because the score is computed in the browser.
 - **Ward Intelligence Drawer.** Click any ward to see its risk level, Nepali and English names, terrain metrics, incident history and a rainfall forecast with an alert level.
 - **AI preparedness brief.** A bilingual (English and Nepali) brief for residents or officials, grounded in the ward's own data and retrieved guidance documents, with citations. When there are no shelter records it says so instead of inventing locations.
 - **Spatial API.** A FastAPI service with GeoJSON output, point-in-ward lookup, outline simplification and interactive OpenAPI docs.
@@ -37,9 +37,9 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 ## Screenshots
 
-| Kathmandu Valley at ward level | Ward drawer with an AI preparedness brief |
+| Kathmandu Metropolitan City at ward level | Ward drawer with an AI preparedness brief |
 |---|---|
-| ![Kathmandu Valley wards coloured by risk, with the risk weight sliders](docs/images/map-kathmandu.jpg) | ![Ward drawer showing rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
+| ![Kathmandu wards coloured by synthetic demo scores, with the breadcrumb and risk weight sliders](docs/images/map-kathmandu.jpg) | ![Ward drawer showing rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
 
 ---
 
@@ -146,7 +146,7 @@ echo "NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1" > .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The map should report "6709 wards loaded". The API docs are at http://localhost:8000/docs.
+Open http://localhost:3000. The map should report "7 provinces"; click one to drill down. The API docs are at http://localhost:8000/docs.
 
 The full walkthrough, including Supabase setup, every environment variable, optional data syncs, rollback of the boundary import and troubleshooting, is in **[docs/setup.md](docs/setup.md)**. Endpoints and tables are described in [docs/api.md](docs/api.md).
 
@@ -180,7 +180,7 @@ Frontend tests and continuous integration are not set up yet.
 | Ward map, intelligence drawer and risk weight sliders | Done |
 | Bilingual AI preparedness brief | Done |
 | Document search over guidance documents | Being verified |
-| Province to ward drill-down | Planned |
+| Province to ward drill-down | Done |
 | Citizen hazard reporting with AI triage | Planned |
 | Admin triage dashboard | Planned |
 | Offline mode (PWA) | Planned |
@@ -190,12 +190,11 @@ Frontend tests and continuous integration are not set up yet.
 Next steps, roughly in order:
 
 1. Verify document search and similarity thresholds.
-2. Add province, district, municipality and ward drill-down with regional presets.
-3. Build citizen hazard reporting: map pin, ward resolution, deduplication, photo upload and AI triage.
-4. Add a protected admin triage dashboard.
-5. Cache ward profiles, checklists and helpline numbers for offline use.
-6. Replace synthetic data with real indicators (Urban Atlas Nepal), census population and real disaster risk reduction documents.
-7. Containerise, add CI and deploy with a production tile provider.
+2. Build citizen hazard reporting: map pin, ward resolution, deduplication, photo upload and AI triage.
+3. Add a protected admin triage dashboard.
+4. Cache ward profiles, checklists and helpline numbers for offline use.
+5. Replace synthetic data with real indicators (Urban Atlas Nepal), census population and real disaster risk reduction documents.
+6. Containerise, add CI and deploy with a production tile provider.
 
 ---
 
