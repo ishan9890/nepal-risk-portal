@@ -166,7 +166,7 @@ cd frontend
 npm run dev
 ```
 
-Open http://localhost:3000. You should see the map with the status text "6709 wards loaded" (the nationwide layer is a few megabytes and takes a few seconds). Click **Kathmandu Valley**, click a ward to open the drawer, and drag the risk-weight sliders to recolor the map.
+Open http://localhost:3000. You should see Nepal with the status text "7 provinces". Click Bagmati, Kathmandu and then Kathmandu Metropolitan City to reach its wards. Click a ward to open the drawer, and drag the risk-weight sliders to recolor the wards. The breadcrumb takes you back up.
 
 ## Testing and verification
 
@@ -195,7 +195,7 @@ Manual checklist:
 1. `GET /api/v1/health` returns `status: ok`.
 2. `GET /api/v1/admin-units?level=municipality` returns 753 features.
 3. `GET /api/v1/admin-units/NP0327101-11` (Kathmandu ward 11) lists the sample Thapathali flooding incident.
-4. The map loads with "6709 wards loaded"; clicking a ward opens the drawer.
+4. The map loads with "7 provinces". Clicking a province, district and palika drills down to its wards, the breadcrumb steps back up, and clicking a ward opens the drawer.
 5. Moving a risk-weight slider recolors the wards.
 
 Continuous integration and frontend tests are not set up yet.
@@ -220,7 +220,7 @@ Continuous integration and frontend tests are not set up yet.
 | Next.js: "Export default doesn't exist in target module" for `maplibre-gl` | The newest MapLibre dropped the default export. Pin v4 with `npm install maplibre-gl@4`. |
 | Browser: "Worker failed to load" | Same cause. Pin `maplibre-gl@4`, delete `.next`, restart `npm run dev`. |
 | Map popup text looks faded | Add explicit popup styles in `globals.css`. |
-| "Could not load wards: Failed to fetch" | Backend not running or CORS origin mismatch. Check `http://localhost:8000/api/v1/health`. |
+| "Could not load provinces: Failed to fetch" | Backend not running or CORS origin mismatch. Check `http://localhost:8000/api/v1/health`. |
 | Embedding errors: 400 or 403 | Invalid API key. 404: model name changed, update `EMBED_MODEL`. 429: rate limit, wait and retry. |
 | `npm audit` reports vulnerabilities | Review with `npm audit`. Do not run `npm audit fix --force` blindly; it can break the build. |
 

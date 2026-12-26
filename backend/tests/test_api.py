@@ -43,6 +43,26 @@ def test_list_filtered_by_parent(client):
     assert codes == [f"{BHAKTAPUR_MUNICIPALITY}-{n:02d}" for n in range(1, 11)]
 
 
+@pytest.mark.parametrize(
+    "level,parent,count,child",
+    [
+        ("district", "NP03", 13, "NP0327"),
+        ("municipality", "NP0327", 11, KATHMANDU_MC),
+        ("ward", KATHMANDU_MC, 30, f"{KATHMANDU_MC}-11"),  # wards 24 and 25 are not in OpenStreetMap
+    ],
+)
+def test_drill_down_loads_only_the_children(client, level, parent, count, child):
+    r = client.get(
+        "/api/v1/admin-units",
+        params={"level": level, "parent_code": parent, "simplify": 0.001},
+    )
+    assert r.status_code == 200
+    features = r.json()["features"]
+    assert len(features) == count
+    assert {f["properties"]["parent_code"] for f in features} == {parent}
+    assert child in {f["id"] for f in features}
+
+
 def test_simplify_reduces_the_geometry(client):
     params = {"level": "municipality", "parent_code": "NP0327"}
     full = client.get("/api/v1/admin-units", params=params).content
