@@ -54,9 +54,21 @@ From then on, every merge to `main` redeploys both parts.
 
 ---
 
+## 5. Admin page
+
+Citizen reports are reviewed at `https://YOUR-SITE/admin`. The sign-in is off until a password is set.
+
+1. On your computer, open a terminal in `backend` with the virtual environment active and run `python -m app.hash_password`. Choose a long password that you use nowhere else.
+2. On Render, open the service's **Environment** page and add `ADMIN_PASSWORD_HASH` with the printed value. Save; the service restarts.
+3. Open `/admin` on the site and sign in with the password, not the printed value.
+
+To change the password, repeat the steps. This also ends every open session.
+
+---
+
 ## Limits on AI usage
 
-Anyone can call a public API, so the endpoints that use Gemini are limited. The values are in `render.yaml`:
+Anyone can call a public API, so the endpoints that use Gemini are limited. The values are in `render.yaml` (citizen reports have their own [limits](setup.md#environment-variables)):
 
 - `AI_DAILY_LIMIT` (100): requests per UTC day for the whole site, counted in the `ai_usage` table so that restarts do not reset it.
 - `AI_HOURLY_LIMIT_PER_CLIENT` (10): requests per hour from one address, kept in memory only.

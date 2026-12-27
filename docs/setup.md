@@ -146,6 +146,10 @@ All frontend packages are pinned to exact versions in `package.json`, so `npm in
 | `AI_DAILY_LIMIT` | No | Requests per UTC day to the endpoints that call Gemini, for all visitors together. Default `0`, no limit. |
 | `AI_HOURLY_LIMIT_PER_CLIENT` | No | The same per hour and visitor. Default `0`, no limit. |
 | `MET_NORWAY_USER_AGENT` | No | Turns on MET Norway as the second rainfall source. Its [terms](https://api.met.no/doc/TermsOfService) require a website or contact address here. Empty by default, which turns it off. |
+| `ADMIN_PASSWORD_HASH` | For the admin page | Made by `python -m app.hash_password`. Empty by default, which turns the sign-in off. |
+| `REPORT_HOURLY_LIMIT_PER_CLIENT` | No | Citizen reports per hour and visitor. Default `5`; `0` means no limit. |
+| `REPORT_DAILY_LIMIT` | No | Citizen reports from everyone in 24 hours. Default `200`; `0` means no limit. |
+| `REPORT_AI_TRIAGE` | No | `true` shows the "Suggest with AI" button to the admin. Read the [security notes](security.md) first. Default `false`. |
 | `CLIENT_IP_HEADER` | No | Header in which the hosting proxy passes the visitor's address. Empty by default. |
 
 Rules: no quotes, no spaces around `=`, no square brackets.
@@ -189,13 +193,16 @@ cd backend
 pytest -v
 ```
 
-There are two groups of tests:
+The tests fall into three groups: against your database, offline, and against a throwaway database:
 
 - `tests/test_api.py` runs against your real Supabase database after `etl.import_boundaries --replace` and covers health, the official unit counts, GeoJSON output, parent filtering, outline simplification, input validation (`422`), point lookup including a ward-edge regression test, 404 handling, rainfall classification and the pgvector text format. It does not call Google.
 - `tests/test_import_boundaries.py` and `tests/test_import_risk.py` cover the import helpers with tiny made-up data. They need no network and no database; two raster tests are skipped without `requirements-etl.txt`.
 - `tests/test_weather.py` covers the rainfall forecast and its second source. It needs no network and no database.
 - `tests/test_ai_limits.py` covers the limits on Gemini usage and the CORS setting. It needs no network and no database.
 - `tests/test_ward_brief.py` covers the AI ward brief (`POST /api/v1/ai/ward-brief`) and the Gemini client. Gemini, the rainfall API and the database are replaced with fakes, so these tests need no network, no API key and no database. They check grounding of the prompt, citation mapping, the shelter guardrail, bilingual retrieval, data gaps, the retry on invalid model output, error codes (`404`, `422`, `502`, `503`) and the fallback to the second model.
+
+- `tests/test_admin_auth.py` covers the admin sign-in and checks that every admin route refuses requests without a token. It needs no network and no database.
+- `tests/test_reports.py` covers citizen reports and their review. It **deletes and writes rows**, so it is skipped unless `TEST_DATABASE_URL` names a separate PostgreSQL database with the `postgis` and `vector` extensions. Run `alembic upgrade head` once with `DATABASE_URL` set to that database, then run the tests with `TEST_DATABASE_URL` set to it. Never use the real database here.
 
 To run only the offline tests:
 
@@ -212,6 +219,7 @@ Manual checklist:
 3. `GET /api/v1/admin-units/NP0327101-11` (Kathmandu ward 11) lists the sample Thapathali flooding incident.
 4. The map loads with "7 provinces". Clicking a province, district and palika drills down to its wards, the breadcrumb steps back up, and clicking a ward opens the drawer.
 5. Moving a hazard-weight slider recolors the wards.
+6. "Report a hazard" places a pin and sends a report. It appears at http://localhost:3000/admin, and on the map only after it is published there.
 
 Continuous integration and frontend tests are not set up yet.
 

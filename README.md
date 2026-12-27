@@ -29,6 +29,7 @@ The ward is the smallest unit of local government in Nepal and the level where p
 - **Adjustable weights.** Three sliders change how much flood, landslide and earthquake count. The open wards recolour instantly because the score is computed in the browser.
 - **Ward Intelligence Drawer.** Click any ward to see its hazard scores and the modelled values behind them, census population, Nepali and English names, incident history and a rainfall forecast with an alert level.
 - **AI preparedness brief.** A bilingual (English and Nepali) brief for residents or officials, grounded in the ward's own data and retrieved guidance documents, with citations. When there are no shelter records it says so instead of inventing locations.
+- **Citizen hazard reports.** Anyone can pin a hazard on the map, without an account. An admin reviews each report and writes the text the public sees; approved reports show for 30 days, with the place rounded to about 100 m.
 - **Spatial API.** A FastAPI service with GeoJSON output, point-in-ward lookup, outline simplification and interactive OpenAPI docs.
 - **Real administrative boundaries.** Official Survey Department boundaries for provinces, districts and palikas, and OpenStreetMap ward boundaries, imported by a reproducible and reversible ETL script.
 - **Graceful degradation.** Weather results are cached and fail softly, and the incident sync falls back to bundled sample data when the upstream service is unavailable.
@@ -165,6 +166,7 @@ pytest -v
 ```
 
 - `tests/test_api.py` checks the API against a database loaded with the real boundaries.
+- `tests/test_reports.py` writes to a throwaway database and is skipped without `TEST_DATABASE_URL` (see [docs/setup.md](docs/setup.md#testing-and-verification)).
 - The other test files run fully offline, with the database, Gemini and the weather service replaced by fakes:
 
 ```bash
@@ -186,8 +188,8 @@ Frontend tests and continuous integration are not set up yet.
 | Bilingual AI preparedness brief | Done |
 | Document search over guidance documents | Being verified |
 | Province to ward drill-down | Done |
-| Citizen hazard reporting with AI triage | Planned |
-| Admin triage dashboard | Planned |
+| Citizen hazard reporting, reviewed before publication | Done, without photos |
+| Admin review dashboard with sign-in and optional AI triage | Done |
 | Offline mode (PWA) | Planned |
 | Census population and modelled flood, landslide and earthquake scores | Done |
 | Hosting setup for Render and Vercel | Done, see [docs/deployment.md](docs/deployment.md) |
@@ -196,11 +198,10 @@ Frontend tests and continuous integration are not set up yet.
 Next steps, roughly in order:
 
 1. Verify document search and similarity thresholds.
-2. Build citizen hazard reporting: map pin, ward resolution, deduplication, photo upload and AI triage.
-3. Add a protected admin triage dashboard.
-4. Cache ward profiles, checklists and helpline numbers for offline use.
-5. Replace the sample guidance with real disaster risk reduction documents.
-6. Containerise, add CI and move to a production tile provider.
+2. Add photos to citizen reports.
+3. Cache ward profiles, checklists and helpline numbers for offline use.
+4. Replace the sample guidance with real disaster risk reduction documents.
+5. Containerise, add CI and move to a production tile provider.
 
 ---
 
