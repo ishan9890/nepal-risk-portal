@@ -33,7 +33,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from etl.seed import UPSERT_RISK, UPSERT_UNIT, get_engine, make_risk_profile, ne_number
+from etl.seed import UPSERT_UNIT, get_engine, ne_number
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = BACKEND_DIR / "data" / "raw"
@@ -389,11 +389,9 @@ def import_real(args) -> None:
         units.sort(key=lambda u: (order[u["admin_level"]], u["unit_code"]))
         conn.execute(UPSERT_UNIT, units)
 
-        # Risk scores stay synthetic for now: one deterministic profile per ward.
-        ward_codes = [u["unit_code"] for u in units if u["admin_level"] == "ward"]
-        conn.execute(UPSERT_RISK, [make_risk_profile(c) for c in ward_codes])
-
-        print(f"Upserted {len(units)} real units ({len(ward_codes)} wards); "
+        # Population and risk scores come from etl.import_risk and are kept here.
+        n_wards = sum(u["admin_level"] == "ward" for u in units)
+        print(f"Upserted {len(units)} real units ({n_wards} wards); "
               f"{unmatched} OSM wards had no palika or ward number and were skipped")
 
         gaps = conn.execute(WARD_GAPS).mappings().all()

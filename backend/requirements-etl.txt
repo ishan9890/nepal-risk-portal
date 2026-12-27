@@ -1,0 +1,6 @@
+# Extra packages for python -m etl.import_risk. The API does not need them.
+-r requirements.txt
+numpy==2.5.5
+openpyxl==3.1.5
+rasterio==1.5.2
+shapely==2.2.0
