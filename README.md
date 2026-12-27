@@ -39,7 +39,7 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 | Kathmandu Metropolitan City at ward level | Ward drawer with an AI preparedness brief |
 |---|---|
-| ![Kathmandu wards coloured by score, with the breadcrumb and weight sliders (older version with demo scores)](docs/images/map-kathmandu.jpg) | ![Ward drawer showing rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
+| ![Kathmandu wards coloured by modelled hazard, with the breadcrumb and the flood, landslide and earthquake sliders](docs/images/map-kathmandu.jpg) | ![Ward drawer showing census population, hazard score, rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
 
 ---
 
