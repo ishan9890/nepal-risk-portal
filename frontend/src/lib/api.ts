@@ -29,6 +29,8 @@ export type WardDetail = {
     impervious_surface_pct: number | null;
     indicator_breakdown: Record<string, number> | null;
   } | null;
+  /** A point inside the unit. */
+  center: { lat: number; lon: number };
   incident_summary: {
     incidents: number;
     deaths: number;
@@ -37,14 +39,6 @@ export type WardDetail = {
     estimated_loss_npr: number;
   };
   recent_incidents: Incident[];
-};
-
-export type Weather = {
-  rain_24h_mm: number;
-  rain_48h_mm: number;
-  rain_72h_mm: number;
-  alert_level: "low" | "moderate" | "high" | "extreme";
-  cached: boolean;
 };
 
 export async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {

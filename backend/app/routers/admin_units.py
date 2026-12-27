@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.routers.weather import CENTROID_SQL
 from app.session import get_session
 
 router = APIRouter(prefix="/admin-units", tags=["admin-units"])
@@ -131,8 +132,10 @@ async def unit_detail(unit_code: str, session: AsyncSession = Depends(get_sessio
     risk = (await session.execute(RISK_SQL, params)).mappings().first()
     summary = (await session.execute(SUMMARY_SQL, params)).mappings().one()
     recent = (await session.execute(RECENT_SQL, params)).mappings().all()
+    center = (await session.execute(CENTROID_SQL, params)).mappings().one()
     return {
         "unit": dict(unit),
+        "center": dict(center),
         "risk": dict(risk) if risk else None,
         "incident_summary": dict(summary),
         "recent_incidents": [dict(r) for r in recent],
