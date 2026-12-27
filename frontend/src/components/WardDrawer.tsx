@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { getJSON, type WardDetail, type Weather } from "@/lib/api";
+import { getJSON, type WardDetail } from "@/lib/api";
 import { computeScore, type Weights } from "@/lib/risk";
+import { fetchRainfall, type Weather } from "@/lib/weather";
 import BriefPanel from "./BriefPanel";
 
 const npr = new Intl.NumberFormat("en-IN");
@@ -50,18 +51,19 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
 
     const enc = encodeURIComponent(code);
 
-    // Two INDEPENDENT requests: the fast database answer shows immediately,
-    // without waiting for the slower external weather service.
+    // The database answer shows immediately, without waiting for the slower
+    // external weather service, whose failure only affects the rainfall section.
     getJSON<WardDetail>(`/admin-units/${enc}`, ctrl.signal)
-      .then(setDetail)
+      .then((ward) => {
+        setDetail(ward);
+        fetchRainfall(ward.center, ctrl.signal)
+          .then(setWeather)
+          .catch((e) => {
+            if (e.name !== "AbortError") setWeatherFailed(true);
+          });
+      })
       .catch((e) => {
         if (e.name !== "AbortError") setError(e.message);
-      });
-
-    getJSON<Weather>(`/weather/${enc}`, ctrl.signal)
-      .then(setWeather)
-      .catch((e) => {
-        if (e.name !== "AbortError") setWeatherFailed(true);
       });
 
     return () => ctrl.abort(); // cancel anything still in flight when the ward changes

@@ -116,6 +116,7 @@ def test_unit_detail(client):
     assert body["unit"]["name_ne"].endswith("महानगरपालिका")
     assert body["unit"]["parent_code"] == "NP0327"
     assert body["incident_summary"]["incidents"] > 0
+    assert 27.6 < body["center"]["lat"] < 27.8 and 85.2 < body["center"]["lon"] < 85.4
 
 
 def test_synthetic_units_are_gone(client):

@@ -9,8 +9,8 @@ Base path: `/api/v1`
 | `GET /health` | Server and database status, PostGIS version |
 | `GET /admin-units?level=ward&parent_code=...&simplify=...` | GeoJSON FeatureCollection with risk scores and indicator breakdown. `level` is `province`, `district`, `municipality` or `ward`. `simplify` (optional, 0 to 0.01 degrees) simplifies the outlines. The map loads one area at a time with `parent_code`, from `0.002` (about 200 m) for provinces to `0.0001` (about 10 m) for wards. Without `parent_code`, `simplify` must be at least `0.001`; otherwise the answer is `422`. |
 | `GET /admin-units/locate?lat=..&lon=..` | Most specific unit containing a point (404 if none) |
-| `GET /admin-units/{unit_code}` | Unit details, risk profile, incident summary and 20 most recent incidents |
-| `GET /weather/{unit_code}` | 24, 48 and 72 hour rainfall (mm) and alert level from Open-Meteo, cached 30 minutes. Returns `503` if the service is unreachable. |
+| `GET /admin-units/{unit_code}` | Unit details, a point inside the unit, risk profile, incident summary and 20 most recent incidents |
+| `GET /weather/{unit_code}` | 24, 48 and 72 hour rainfall (mm) and alert level from Open-Meteo, cached 30 minutes. Returns `503` if the service is unreachable. The website asks Open-Meteo directly instead, because its free limits are counted per address and a hosted API shares its address with other apps. |
 | `GET /documents/search?q=..&language=en\|ne&limit=5` | Vector search over `drr_documents` |
 
 Notes:
