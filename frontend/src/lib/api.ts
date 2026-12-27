@@ -1,3 +1,5 @@
+import type { HazardScores } from "./risk";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export type Incident = {
@@ -20,15 +22,7 @@ export type WardDetail = {
     parent_code: string | null;
     population: number | null;
   };
-  risk: {
-    flood_score: number | null;
-    landslide_score: number | null;
-    earthquake_score: number | null;
-    river_distance_m: number | null;
-    mean_slope_deg: number | null;
-    impervious_surface_pct: number | null;
-    indicator_breakdown: Record<string, number> | null;
-  } | null;
+  risk: HazardScores | null;
   /** A point inside the unit. */
   center: { lat: number; lon: number };
   incident_summary: {

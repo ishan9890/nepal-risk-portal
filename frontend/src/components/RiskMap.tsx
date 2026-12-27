@@ -43,7 +43,7 @@ function withScores(units: UnitCollection, weights: Weights) {
   return {
     ...units,
     features: units.features.map((f) => {
-      const score = computeScore(f.properties.indicator_breakdown, weights);
+      const score = computeScore(f.properties, weights);
       return score === null ? f : { ...f, properties: { ...f.properties, risk_score: score } };
     }),
   };
@@ -135,9 +135,9 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
               ["linear"],
               ["get", "risk_score"],
               0, "#2b83ba",
-              35, "#abdda4",
+              25, "#abdda4",
               50, "#ffffbf",
-              65, "#fdae61",
+              75, "#fdae61",
               100, "#d7191c",
             ],
             "#64748b",
@@ -309,7 +309,7 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
         </p>
         <p className="text-[11px] text-gray-500">
           {level === "ward"
-            ? "Colours show synthetic demo scores, not real risk."
+            ? "Colours rank wards by modelled hazard, from published maps. Blue is lower, red is higher, grey has no data."
             : "Ward colours appear once you open a palika."}
         </p>
       </div>

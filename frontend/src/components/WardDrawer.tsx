@@ -9,12 +9,13 @@ import BriefPanel from "./BriefPanel";
 
 const npr = new Intl.NumberFormat("en-IN");
 
+/** How the ward compares with the rest of Nepal. A rank, not an official rating. */
 function riskLevel(score: number | null) {
   if (score === null) return { label: "No data", cls: "bg-gray-200 text-gray-800" };
-  if (score >= 65) return { label: "Critical", cls: "bg-red-600 text-white" };
-  if (score >= 50) return { label: "High", cls: "bg-orange-500 text-white" };
-  if (score >= 35) return { label: "Moderate", cls: "bg-yellow-300 text-gray-900" };
-  return { label: "Low", cls: "bg-green-600 text-white" };
+  if (score >= 75) return { label: "Much higher than most", cls: "bg-red-600 text-white" };
+  if (score >= 50) return { label: "Higher than most", cls: "bg-orange-500 text-white" };
+  if (score >= 25) return { label: "Lower than most", cls: "bg-yellow-300 text-gray-900" };
+  return { label: "Much lower than most", cls: "bg-green-600 text-white" };
 }
 
 const ALERT_CLASSES: Record<string, string> = {
@@ -30,6 +31,27 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="text-xs text-gray-600">{label}</div>
       <div className="text-sm font-semibold text-gray-900">{value}</div>
     </div>
+  );
+}
+
+/** One hazard: its rank among all wards, and the modelled value behind it. */
+function Hazard({ label, score, detail }: { label: string; score: number | null; detail: string | null }) {
+  return (
+    <div className="rounded bg-gray-100 p-2">
+      <div className="flex justify-between text-sm">
+        <span className="font-semibold text-gray-900">{label}</span>
+        <span className="tabular-nums text-gray-700">{score !== null ? `${score} / 100` : "no data"}</span>
+      </div>
+      {detail && <div className="mt-1 text-xs text-gray-600">{detail}</div>}
+    </div>
+  );
+}
+
+function SourceLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="underline">
+      {children}
+    </a>
   );
 }
 
@@ -71,8 +93,9 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
 
   if (!code) return null;
 
-  const score = computeScore(detail?.risk?.indicator_breakdown ?? null, weights);
+  const score = computeScore(detail?.risk ?? null, weights);
   const level = riskLevel(score);
+  const values = detail?.risk?.indicator_breakdown;
 
   // Group incidents by year for the chart
   const byYear = new Map<number, number>();
@@ -110,16 +133,17 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
             <p className="text-base text-gray-700">{detail.unit.name_ne}</p>
             <p className="mt-1 text-xs text-gray-600">
               Population:{" "}
-              {detail.unit.population !== null ? npr.format(detail.unit.population) : "unknown"}
+              {detail.unit.population !== null ? `${npr.format(detail.unit.population)} (2021 census)` : "unknown"}
             </p>
             <div className="mt-2 flex items-center gap-2">
               <span className={`rounded px-2 py-1 text-xs font-semibold ${level.cls}`}>
-                Demo score: {level.label}
+                Hazard: {level.label}
               </span>
               <span className="text-sm text-gray-700">{score !== null ? score.toFixed(1) : "-"} / 100</span>
             </div>
             <p className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">
-              This score is made up for demonstration. It does not describe the real risk in this ward.
+              This compares modelled hazard between wards. It is not an official risk rating, and a low
+              score does not mean the ward is safe.
             </p>
           </header>
 
@@ -148,29 +172,53 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
           </section>
           <BriefPanel key={detail.unit.unit_code} code={detail.unit.unit_code} />
 
-          {/* Terrain */}
-          {detail.risk && (
+          {/* Hazards */}
+          {detail.risk && values?.method && (
             <section>
-              <h3 className="mb-2 text-sm font-semibold">Terrain and exposure</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <Stat
-                  label="Distance to river"
-                  value={detail.risk.river_distance_m !== null ? `${Math.round(detail.risk.river_distance_m)} m` : "-"}
+              <h3 className="mb-2 text-sm font-semibold">Modelled hazards</h3>
+              <div className="space-y-2">
+                <Hazard
+                  label="Flood"
+                  score={detail.risk.flood_score}
+                  detail={
+                    values.flood_area_pct != null
+                      ? `${values.flood_area_pct}% of the land is under water in a modelled 1-in-100-year river flood`
+                      : null
+                  }
                 />
-                <Stat
-                  label="Mean slope"
-                  value={detail.risk.mean_slope_deg !== null ? `${detail.risk.mean_slope_deg}°` : "-"}
+                <Hazard
+                  label="Landslide"
+                  score={detail.risk.landslide_score}
+                  detail={
+                    values.landslide_susceptibility === 0
+                      ? "The landslide map is empty here, as it is for most flat land"
+                      : values.landslide_susceptibility != null
+                        ? `Average susceptibility to rain-triggered landslides: ${values.landslide_susceptibility} (0 to 1)`
+                        : null
+                  }
                 />
-                <Stat
-                  label="Impervious surface"
-                  value={detail.risk.impervious_surface_pct !== null ? `${detail.risk.impervious_surface_pct}%` : "-"}
-                />
-                <Stat
-                  label="Landslide / Earthquake"
-                  value={`${detail.risk.landslide_score ?? "-"} / ${detail.risk.earthquake_score ?? "-"}`}
+                <Hazard
+                  label="Earthquake"
+                  score={detail.risk.earthquake_score}
+                  detail={
+                    values.earthquake_pga_g != null
+                      ? `Shaking of ${values.earthquake_pga_g} g has a 10% chance of being exceeded in 50 years`
+                      : null
+                  }
                 />
               </div>
-              <p className="mt-2 text-xs text-gray-500">Demo values: synthetic data, not official figures.</p>
+              <p className="mt-2 text-xs text-gray-500">
+                A score of 80 means higher than 80% of Nepal&apos;s wards. The flood model covers
+                rivers, not flooding from heavy rain alone, and the earthquake grid (about 2.8 km) is coarser
+                than many wards.
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Sources:{" "}
+                <SourceLink href="https://zenodo.org/records/19053959">METEOR/Fathom</SourceLink> (ODbL),{" "}
+                <SourceLink href="https://zenodo.org/records/8307964">Kincey et al.</SourceLink> (CC BY 4.0),{" "}
+                <SourceLink href="https://zenodo.org/records/19002227">METEOR/GEM</SourceLink> (CC BY-NC-SA 4.0).
+                Population: National Statistics Office, Nepal.
+              </p>
             </section>
           )}
 
