@@ -1,11 +1,12 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from geoalchemy2 import Geometry
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -136,4 +137,11 @@ class DrrDocument(Base):
     language: Mapped[str] = mapped_column(String(5))
     chunk_text: Mapped[str] = mapped_column(Text)
     embedding = mapped_column(Vector(1536))
-    
+
+
+class AiUsage(Base):
+    """Requests to the Gemini-backed endpoints per UTC day, for the site-wide limit."""
+    __tablename__ = "ai_usage"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    requests: Mapped[int] = mapped_column(Integer)

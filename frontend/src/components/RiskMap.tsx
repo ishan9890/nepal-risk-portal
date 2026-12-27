@@ -23,6 +23,9 @@ const PRESETS: Record<string, MapView> = {
   },
 };
 
+// The free API host sleeps when idle, so the first request can take about a minute.
+const SLOW_LOAD_MS = 4000;
+
 const EMPTY: UnitCollection = { type: "FeatureCollection", features: [] };
 
 type LoadState = "loading" | "ready" | { error: string };
@@ -54,6 +57,7 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
   const [mapReady, setMapReady] = useState(false);
   const [units, setUnits] = useState<UnitCollection>(EMPTY);
   const [load, setLoad] = useState<LoadState>("loading");
+  const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const { level, one, many } = levelFor(view.path);
@@ -81,7 +85,8 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
             type: "raster",
             tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
-            attribution: "© OpenStreetMap contributors",
+            attribution:
+              '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
           },
         },
         layers: [
@@ -239,6 +244,15 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
     return () => ctrl.abort(); // a newer area replaces this one
   }, [view, mapReady, attempt]);
 
+  useEffect(() => {
+    if (load !== "loading") return;
+    const id = setTimeout(() => setSlow(true), SLOW_LOAD_MS);
+    return () => {
+      clearTimeout(id);
+      setSlow(false);
+    };
+  }, [load]);
+
   // Draw the units, and recolour the wards when a weight changes
   useEffect(() => {
     if (!mapReady) return;
@@ -276,7 +290,10 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
         </div>
         <Breadcrumb path={view.path} onNavigate={(path) => onNavigate({ path })} />
         <div role="status" className="text-xs text-gray-600">
-          {load === "loading" && `Loading ${many}...`}
+          {load === "loading" &&
+            (slow
+              ? "Waking up the demo server. The first visit can take about a minute..."
+              : `Loading ${many}...`)}
           {load === "ready" && `${count} ${count === 1 ? one : many}. Click a ${one} to open it.`}
           {typeof load === "object" && (
             <>
@@ -287,6 +304,9 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
             </>
           )}
         </div>
+        <p className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">
+          Early demo, not an official risk assessment. Do not use it for safety decisions.
+        </p>
         <p className="text-[11px] text-gray-500">
           {level === "ward"
             ? "Colours show synthetic demo scores, not real risk."

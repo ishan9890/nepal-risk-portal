@@ -11,6 +11,10 @@ router = APIRouter(prefix="/admin-units", tags=["admin-units"])
 
 Level = Literal["province", "district", "municipality", "ward"]
 
+# The whole country in full detail needs over 700 MB of memory to build, more than a
+# small server has, so country-wide requests must be simplified at least this much.
+MIN_NATIONWIDE_SIMPLIFY = 0.001
+
 # --- 1. All units of one level, as GeoJSON ---------------------------------
 LIST_SQL = text("""
     SELECT a.unit_code, a.name_en, a.name_ne, a.admin_level, a.parent_code,
@@ -36,10 +40,14 @@ async def list_units(
     simplify: float = Query(
         0, ge=0, le=0.01,
         description="Simplify outlines to this tolerance in degrees (0.0001 is about 10 m). "
-                    "0 returns the full detail.",
+                    "0 returns the full detail, which needs a parent_code.",
     ),
     session: AsyncSession = Depends(get_session),
 ):
+    if parent_code is None and simplify < MIN_NATIONWIDE_SIMPLIFY:
+        raise HTTPException(
+            422, f"Add a parent_code, or a simplify of at least {MIN_NATIONWIDE_SIMPLIFY} for the whole country"
+        )
     params = {"level": level, "parent": parent_code, "tolerance": simplify}
     rows = (await session.execute(LIST_SQL, params)).mappings().all()
     features = [

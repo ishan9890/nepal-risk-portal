@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.embeddings import EmbeddingError, embed_text, to_pgvector
+from app.services.usage import limit_ai_usage
 from app.session import get_session
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -19,7 +20,7 @@ SEARCH_SQL = text("""
 """)
 
 
-@router.get("/search")
+@router.get("/search", dependencies=[Depends(limit_ai_usage)])
 async def search_documents(
     q: str = Query(..., min_length=2, max_length=500, description="Question or topic"),
     language: Literal["en", "ne"] | None = Query(None, description="Restrict to one language"),

@@ -75,6 +75,11 @@ def test_simplify_out_of_range_is_rejected(client):
     assert r.status_code == 422
 
 
+def test_full_detail_needs_a_parent(client):
+    r = client.get("/api/v1/admin-units", params={"level": "ward"})
+    assert r.status_code == 422
+
+
 def test_invalid_level_is_rejected(client):
     r = client.get("/api/v1/admin-units", params={"level": "banana"})
     assert r.status_code == 422

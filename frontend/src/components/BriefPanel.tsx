@@ -8,6 +8,7 @@ type Lang = "en" | "ne" | "bilingual";
 
 function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.status === 429) return "The limit for AI briefs on this demo is reached. Please try again later.";
     if (e.status === 503) return "The AI service is busy right now. Please try again in a minute.";
     if (e.status === 502) return "The AI returned an unusable answer. Please try again.";
     if (e.status === 404) return "This area was not found.";

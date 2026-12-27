@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.brief import BadModelOutput, Language, Role, UnknownUnit, WardBrief, generate_brief
 from app.services.embeddings import EmbeddingError
 from app.services.llm import LLMError
+from app.services.usage import limit_ai_usage
 from app.session import get_session
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -16,7 +17,7 @@ class BriefRequest(BaseModel):
     language: Language = "en"
 
 
-@router.post("/ward-brief", response_model=WardBrief)
+@router.post("/ward-brief", response_model=WardBrief, dependencies=[Depends(limit_ai_usage)])
 async def ward_brief(req: BriefRequest, session: AsyncSession = Depends(get_session)):
     try:
         return await generate_brief(session, req.unit_code, req.role, req.language)

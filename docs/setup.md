@@ -133,7 +133,10 @@ All frontend packages are pinned to exact versions in `package.json`, so `npm in
 | `EMBED_DIM` | No | Default `1536`. Must match the `VECTOR(1536)` column. |
 | `GEN_MODEL` | No | Model for the ward brief. Default `gemini-3.8-flash`. |
 | `GEN_FALLBACK_MODEL` | No | Tried when the main model is overloaded or rate-limited. Empty by default; `gemini-3.5-flash-lite` is a good choice. |
-| `CORS_ORIGINS` | No | Allowed frontend origins. Default `["http://localhost:3000"]` |
+| `CORS_ORIGINS` | No | Allowed frontend origins, separated by commas. Default `http://localhost:3000` |
+| `AI_DAILY_LIMIT` | No | Requests per UTC day to the endpoints that call Gemini, for all visitors together. Default `0`, no limit. |
+| `AI_HOURLY_LIMIT_PER_CLIENT` | No | The same per hour and visitor. Default `0`, no limit. |
+| `CLIENT_IP_HEADER` | No | Header in which the hosting proxy passes the visitor's address. Empty by default. |
 
 Rules: no quotes, no spaces around `=`, no square brackets.
 
@@ -180,12 +183,13 @@ There are two groups of tests:
 
 - `tests/test_api.py` runs against your real Supabase database after `etl.import_boundaries --replace` and covers health, the official unit counts, GeoJSON output, parent filtering, outline simplification, input validation (`422`), point lookup including a ward-edge regression test, 404 handling, rainfall classification and the pgvector text format. It does not call Google.
 - `tests/test_import_boundaries.py` covers the boundary import helpers with tiny made-up files. It needs no network and no database.
+- `tests/test_ai_limits.py` covers the limits on Gemini usage and the CORS setting. It needs no network and no database.
 - `tests/test_ward_brief.py` covers the AI ward brief (`POST /api/v1/ai/ward-brief`) and the Gemini client. Gemini, the rainfall API and the database are replaced with fakes, so these tests need no network, no API key and no database. They check grounding of the prompt, citation mapping, the shelter guardrail, bilingual retrieval, data gaps, the retry on invalid model output, error codes (`404`, `422`, `502`, `503`) and the fallback to the second model.
 
 To run only the offline tests:
 
 ```
-pytest tests/test_ward_brief.py tests/test_import_boundaries.py -v
+pytest tests/test_ward_brief.py tests/test_import_boundaries.py tests/test_ai_limits.py -v
 ```
 
 Backend dependencies are pinned to exact versions in `requirements.txt`.
@@ -193,7 +197,7 @@ Backend dependencies are pinned to exact versions in `requirements.txt`.
 Manual checklist:
 
 1. `GET /api/v1/health` returns `status: ok`.
-2. `GET /api/v1/admin-units?level=municipality` returns 753 features.
+2. `GET /api/v1/admin-units?level=municipality&simplify=0.001` returns 753 features.
 3. `GET /api/v1/admin-units/NP0327101-11` (Kathmandu ward 11) lists the sample Thapathali flooding incident.
 4. The map loads with "7 provinces". Clicking a province, district and palika drills down to its wards, the breadcrumb steps back up, and clicking a ward opens the drawer.
 5. Moving a risk-weight slider recolors the wards.
