@@ -8,7 +8,7 @@
 | Population | **Not available** for the real units: neither source has it, so the drawer shows "unknown". |
 | Risk scores and terrain metrics | **Synthetic**, generated deterministically from each ward code. Planned replacement: Urban Atlas Nepal indicators. |
 | Incidents | 18 hand-made sample incidents labeled `[SAMPLE]`, plus up to 200 real records pulled from the BIPAD API (`BIPAD-` prefix). BIPAD field names in the mapper come from the API as understood by the author and should be checked against live responses. |
-| Rainfall | Live from Open-Meteo. Near zero outside the monsoon season (roughly June to September), which is expected. |
+| Rainfall | Live from Open-Meteo, with MET Norway as the second source for the API. Near zero outside the monsoon season (roughly June to September), which is expected. |
 | Guidance documents | Illustrative `[SAMPLE]` paragraphs in English and Nepali with no real shelter locations. Verify emergency numbers (100, 101, 102) locally. |
 
 Licence obligations: credit the Survey Department of Nepal and OpenStreetMap contributors wherever the boundaries are shown. Under the ODbL, a public database derived from the OpenStreetMap wards must also be offered under the ODbL.

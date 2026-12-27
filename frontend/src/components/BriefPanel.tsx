@@ -162,6 +162,9 @@ export default function BriefPanel({ code }: { code: string }) {
             ) : (
               <p className="text-xs text-gray-600">No guidance documents were cited.</p>
             )}
+            <p className="mt-1 text-xs text-gray-600">
+              Rainfall based on data from Open-Meteo or MET Norway, when available.
+            </p>
           </div>
 
           <p className="border-t border-gray-200 pt-2 text-[11px] text-gray-600 whitespace-pre-line">
