@@ -112,10 +112,13 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
             </p>
             <div className="mt-2 flex items-center gap-2">
               <span className={`rounded px-2 py-1 text-xs font-semibold ${level.cls}`}>
-                {level.label} flood risk
+                Demo score: {level.label}
               </span>
               <span className="text-sm text-gray-700">{score !== null ? score.toFixed(1) : "-"} / 100</span>
             </div>
+            <p className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">
+              This score is made up for demonstration. It does not describe the real risk in this ward.
+            </p>
           </header>
 
           {/* Rainfall */}
@@ -129,7 +132,10 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
                   <Stat label="72 h" value={`${weather.rain_72h_mm} mm`} />
                 </div>
                 <p className={`mt-2 rounded px-2 py-1 text-xs font-medium ${ALERT_CLASSES[weather.alert_level]}`}>
-                  Alert level: {weather.alert_level}
+                  Rainfall level: {weather.alert_level}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Forecast from Open-Meteo. The levels are illustrative, not official warnings.
                 </p>
               </div>
             ) : weatherFailed ? (
@@ -169,6 +175,11 @@ export default function WardDrawer({ code, onClose, weights }: Props) {
           {/* Incidents */}
           <section>
             <h3 className="mb-2 text-sm font-semibold">Incident history</h3>
+            {detail.recent_incidents.some((i) => i.title.startsWith("[SAMPLE]")) && (
+              <p className="mb-2 text-xs text-gray-500">
+                Includes made-up records, marked [SAMPLE], and their figures.
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <Stat label="Incidents" value={String(detail.incident_summary.incidents)} />
               <Stat label="Deaths" value={String(detail.incident_summary.deaths)} />

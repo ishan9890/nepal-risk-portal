@@ -10,7 +10,7 @@ const devanagari = Noto_Sans_Devanagari({
 
 export const metadata: Metadata = {
   title: "Nepal Risk Portal",
-  description: "Ward-level disaster, flood and urban risk intelligence for Nepal",
+  description: "Early demo of a ward-level disaster risk map for Nepal. Risk scores are synthetic.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
