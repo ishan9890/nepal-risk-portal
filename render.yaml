@@ -30,3 +30,5 @@ services:
         value: "10"
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP
+      - key: MET_NORWAY_USER_AGENT
+        value: nepal-risk-portal.vercel.app github.com/ishan9890/nepal-risk-portal

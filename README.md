@@ -50,7 +50,7 @@ The ward is the smallest unit of local government in Nepal and the level where p
    |  MapLibre map, ward drawer, risk sliders
    |  HTTP (JSON / GeoJSON)
    v
- FastAPI service  ------>  Open-Meteo (rainfall forecast)
+ FastAPI service  ------>  Open-Meteo, MET Norway (rainfall forecast)
    |              ------>  Google Gemini (embeddings, ward brief)
    |  async SQL
    v
@@ -76,7 +76,7 @@ Design principles:
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async), GeoAlchemy2, Pydantic 2 |
 | Database | PostgreSQL with PostGIS and pgvector (Supabase), Alembic migrations |
 | AI | Google Gemini for embeddings and the grounded ward brief |
-| External data | Open-Meteo forecasts, BIPAD Portal incidents |
+| External data | Open-Meteo and MET Norway forecasts, BIPAD Portal incidents |
 | Testing | pytest, httpx |
 
 ### Repository layout
@@ -103,7 +103,7 @@ nepal-risk-portal/
 |---|---|---|---|
 | Provinces, districts, palikas | Survey Department of Nepal and UN RCO Nepal, [COD-AB on HDX](https://data.humdata.org/dataset/cod-ab-npl) | [CC BY-IGO 3.0](https://creativecommons.org/licenses/by/3.0/igo/) | Real |
 | Wards and Nepali names | [OpenStreetMap](https://www.openstreetmap.org/) via [Geofabrik](https://download.geofabrik.de/asia/nepal.html) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/), © OpenStreetMap contributors | Real (6,709 of 6,743 wards) |
-| Rainfall forecast | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0 | Live |
+| Rainfall forecast | [Open-Meteo](https://open-meteo.com/), or based on data from [MET Norway](https://api.met.no/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Live |
 | Historical incidents | [BIPAD Portal](https://bipadportal.gov.np/), plus labelled sample records | Government of Nepal | Partly real |
 | Risk scores and terrain metrics | Generated from each ward code | n/a | **Synthetic** |
 | Guidance documents | Illustrative sample paragraphs | n/a | **Synthetic** |
@@ -218,4 +218,4 @@ Third-party data keeps its own licence. If you reuse the boundaries, credit the 
 
 ## Acknowledgements
 
-Survey Department of Nepal and the UN Resident Coordinator's Office in Nepal, OpenStreetMap contributors, Geofabrik, BIPAD Portal (Government of Nepal), Open-Meteo, MapLibre, Supabase, and the PostGIS, pgvector and pyosmium projects.
+Survey Department of Nepal and the UN Resident Coordinator's Office in Nepal, OpenStreetMap contributors, Geofabrik, BIPAD Portal (Government of Nepal), Open-Meteo, MET Norway, MapLibre, Supabase, and the PostGIS, pgvector and pyosmium projects.

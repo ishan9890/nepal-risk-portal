@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     ai_hourly_limit_per_client: int = 0
     # Header in which the hosting proxy passes the visitor's address.
     client_ip_header: str = ""
+    # Second rainfall source, used when Open-Meteo fails. MET Norway requires a website or
+    # contact address here; empty turns it off.
+    met_norway_user_agent: str = ""
 
     @field_validator("cors_origins", mode="before")
     @classmethod

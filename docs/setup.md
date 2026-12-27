@@ -136,6 +136,7 @@ All frontend packages are pinned to exact versions in `package.json`, so `npm in
 | `CORS_ORIGINS` | No | Allowed frontend origins, separated by commas. Default `http://localhost:3000` |
 | `AI_DAILY_LIMIT` | No | Requests per UTC day to the endpoints that call Gemini, for all visitors together. Default `0`, no limit. |
 | `AI_HOURLY_LIMIT_PER_CLIENT` | No | The same per hour and visitor. Default `0`, no limit. |
+| `MET_NORWAY_USER_AGENT` | No | Turns on MET Norway as the second rainfall source. Its [terms](https://api.met.no/doc/TermsOfService) require a website or contact address here. Empty by default, which turns it off. |
 | `CLIENT_IP_HEADER` | No | Header in which the hosting proxy passes the visitor's address. Empty by default. |
 
 Rules: no quotes, no spaces around `=`, no square brackets.
@@ -183,13 +184,14 @@ There are two groups of tests:
 
 - `tests/test_api.py` runs against your real Supabase database after `etl.import_boundaries --replace` and covers health, the official unit counts, GeoJSON output, parent filtering, outline simplification, input validation (`422`), point lookup including a ward-edge regression test, 404 handling, rainfall classification and the pgvector text format. It does not call Google.
 - `tests/test_import_boundaries.py` covers the boundary import helpers with tiny made-up files. It needs no network and no database.
+- `tests/test_weather.py` covers the rainfall forecast and its second source. It needs no network and no database.
 - `tests/test_ai_limits.py` covers the limits on Gemini usage and the CORS setting. It needs no network and no database.
 - `tests/test_ward_brief.py` covers the AI ward brief (`POST /api/v1/ai/ward-brief`) and the Gemini client. Gemini, the rainfall API and the database are replaced with fakes, so these tests need no network, no API key and no database. They check grounding of the prompt, citation mapping, the shelter guardrail, bilingual retrieval, data gaps, the retry on invalid model output, error codes (`404`, `422`, `502`, `503`) and the fallback to the second model.
 
 To run only the offline tests:
 
 ```
-pytest tests/test_ward_brief.py tests/test_import_boundaries.py tests/test_ai_limits.py -v
+pytest tests/test_ward_brief.py tests/test_import_boundaries.py tests/test_ai_limits.py tests/test_weather.py -v
 ```
 
 Backend dependencies are pinned to exact versions in `requirements.txt`.
