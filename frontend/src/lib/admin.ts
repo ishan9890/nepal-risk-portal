@@ -1,5 +1,6 @@
 import type maplibregl from "maplibre-gl";
 import { getJSON } from "./api";
+import type { HazardScores } from "./risk";
 
 export type AdminLevel = "province" | "district" | "municipality" | "ward";
 export type Bounds = [number, number, number, number];
@@ -14,13 +15,12 @@ export type MapView = {
   focus?: Bounds;
 };
 
-export type UnitProperties = {
+export type UnitProperties = HazardScores & {
   unit_code: string;
   name_en: string;
   name_ne: string | null;
   admin_level: AdminLevel;
   parent_code: string | null;
-  indicator_breakdown: Record<string, number> | null;
 };
 export type UnitCollection = GeoJSON.FeatureCollection<
   GeoJSON.MultiPolygon,

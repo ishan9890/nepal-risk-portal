@@ -1,5 +1,5 @@
 """
-Seed synthetic ward risk profiles and the sample incidents.
+Load the sample incidents.
 
 Run from the backend folder, after python -m etl.import_boundaries:
     python -m etl.seed
@@ -7,11 +7,11 @@ It is IDEMPOTENT: running it many times gives the same result (no duplicates).
 
 The old rectangle boundaries in seed_data/admin_hierarchy.json are kept for
 offline development and load only with --synthetic-boundaries.
+Population and risk scores of the real wards come from etl.import_risk.
 """
 import argparse
 import json
 import os
-import random
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -115,47 +115,14 @@ UPSERT_UNIT = text("""
         name_ne = EXCLUDED.name_ne,
         admin_level = EXCLUDED.admin_level,
         parent_code = EXCLUDED.parent_code,
-        population = EXCLUDED.population,
+        population = COALESCE(EXCLUDED.population, admin_units.population),
         geom = EXCLUDED.geom
 """)
 
 
 # ---------------------------------------------------------------------------
-# 4. Synthetic ward risk profiles
+# 4. Ward risk profiles (values come from etl.import_risk)
 # ---------------------------------------------------------------------------
-# Every indicator is scaled 0..1 where 1 = MOST dangerous. Default weights sum to 1.
-WEIGHTS = {
-    "rainfall": 0.25,
-    "river_proximity": 0.25,
-    "slope": 0.15,
-    "elevation": 0.10,
-    "land_cover": 0.15,
-    "soil": 0.10,
-}
-
-
-def make_risk_profile(unit_code: str) -> dict:
-    # Seeding the random generator with the unit_code makes results repeatable:
-    # the same ward always gets the same numbers, on every run and every machine.
-    rng = random.Random(unit_code)
-    ind = {name: round(rng.random(), 3) for name in WEIGHTS}
-
-    flood = sum(ind[k] * w for k, w in WEIGHTS.items()) * 100
-    landslide = (0.5 * ind["slope"] + 0.3 * ind["rainfall"] + 0.2 * ind["soil"]) * 100
-    earthquake = (0.6 * ind["soil"] + 0.4 * rng.random()) * 100
-
-    return dict(
-        unit_code=unit_code,
-        flood_score=round(flood, 1),
-        landslide_score=round(landslide, 1),
-        earthquake_score=round(earthquake, 1),
-        river_distance_m=round(50 + (1 - ind["river_proximity"]) * 3000, 0),
-        mean_slope_deg=round(ind["slope"] * 35, 1),
-        impervious_surface_pct=round(ind["land_cover"] * 100, 1),
-        indicator_breakdown=json.dumps(ind),
-    )
-
-
 UPSERT_RISK = text("""
     INSERT INTO ward_risk_profiles
         (unit_code, flood_score, landslide_score, earthquake_score,
@@ -218,7 +185,7 @@ UPSERT_INCIDENT = text("""
 # 6. Main
 # ---------------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Seed risk profiles and sample incidents.")
+    parser = argparse.ArgumentParser(description="Load the sample incidents.")
     parser.add_argument(
         "--synthetic-boundaries", action="store_true",
         help="also load the old rectangle boundaries from seed_data/admin_hierarchy.json "
@@ -240,14 +207,6 @@ def main(argv: list[str] | None = None) -> None:
             print("No boundaries loaded. Run python -m etl.import_boundaries first.")
             return
 
-        # One synthetic risk profile for every ward that has none yet.
-        ward_codes = conn.execute(text("""
-            SELECT a.unit_code FROM admin_units a
-            LEFT JOIN ward_risk_profiles r ON r.unit_code = a.unit_code
-            WHERE a.admin_level = 'ward' AND r.unit_code IS NULL
-        """)).scalars().all()
-        if ward_codes:
-            conn.execute(UPSERT_RISK, [make_risk_profile(code) for code in ward_codes])
         conn.execute(UPSERT_INCIDENT, incident_rows)
 
         print("Rows now in the database:")

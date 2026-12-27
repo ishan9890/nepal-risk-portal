@@ -20,8 +20,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Nepal Ward-Level Disaster Risk Intelligence API",
     version="0.1.0",
-    description="Early demo. Risk scores, terrain metrics and guidance documents are synthetic "
-                "placeholders, not an official risk assessment.",
+    description="Early demo, not an official risk assessment. Hazard scores rank wards by published "
+                "hazard models; guidance documents are samples.",
     lifespan=lifespan,
 )
 

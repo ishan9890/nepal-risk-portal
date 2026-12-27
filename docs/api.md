@@ -7,7 +7,7 @@ Base path: `/api/v1`
 | Method and path | Description |
 |---|---|
 | `GET /health` | Server and database status, PostGIS version |
-| `GET /admin-units?level=ward&parent_code=...&simplify=...` | GeoJSON FeatureCollection with risk scores and indicator breakdown. `level` is `province`, `district`, `municipality` or `ward`. `simplify` (optional, 0 to 0.01 degrees) simplifies the outlines. The map loads one area at a time with `parent_code`, from `0.002` (about 200 m) for provinces to `0.0001` (about 10 m) for wards. Without `parent_code`, `simplify` must be at least `0.001`; otherwise the answer is `422`. |
+| `GET /admin-units?level=ward&parent_code=...&simplify=...` | GeoJSON FeatureCollection with hazard scores and the modelled values behind them. `level` is `province`, `district`, `municipality` or `ward`. `simplify` (optional, 0 to 0.01 degrees) simplifies the outlines. The map loads one area at a time with `parent_code`, from `0.002` (about 200 m) for provinces to `0.0001` (about 10 m) for wards. Without `parent_code`, `simplify` must be at least `0.001`; otherwise the answer is `422`. |
 | `GET /admin-units/locate?lat=..&lon=..` | Most specific unit containing a point (404 if none) |
 | `GET /admin-units/{unit_code}` | Unit details, a point inside the unit, risk profile, incident summary and 20 most recent incidents |
 | `GET /weather/{unit_code}` | 24, 48 and 72 hour rainfall (mm) and alert level, cached at least 30 minutes. `source` is Open-Meteo, or MET Norway when Open-Meteo fails. Returns `503` if both are unreachable. The website asks Open-Meteo directly instead, because its free limits are counted per address and a hosted API shares its address with other apps. |
@@ -29,11 +29,11 @@ Notes:
 | Table | Purpose |
 |---|---|
 | `admin_units` | Provinces, districts, municipalities (palikas) and wards. `geom` is `MULTIPOLYGON` in SRID 4326 with a GiST index. |
-| `ward_risk_profiles` | Flood, landslide and earthquake scores, terrain metrics and the JSONB `indicator_breakdown` (six values from 0 to 1) |
+| `ward_risk_profiles` | Flood, landslide and earthquake scores (0 to 100) and the JSONB `indicator_breakdown` with the import method and the modelled values. The API skips profiles that name no method. The terrain columns are empty for now. |
 | `disaster_incidents` | Historical incidents with casualty and loss figures and a point geometry |
 | `citizen_reports` | Crowdsourced hazard reports with AI classification fields (table exists, feature not built) |
 | `ai_usage` | Requests to the Gemini endpoints per UTC day, for the site-wide limit |
 | `drr_documents` | Text chunks with `VECTOR(1536)` embeddings for retrieval |
 
-`unit_code` links the tables. Migrations live in `backend/alembic/versions`. The schema `boundary_backup` holds the synthetic units saved by the boundary import (see [Backend](setup.md#3-backend)).
+`unit_code` links the tables. Migrations live in `backend/alembic/versions`. The schema `boundary_backup` holds the synthetic units saved by the boundary import, and `risk_backup` the population and risk profiles from before the first hazard import (see [Backend](setup.md#3-backend)).
 

@@ -16,6 +16,9 @@ Level = Literal["province", "district", "municipality", "ward"]
 # small server has, so country-wide requests must be simplified at least this much.
 MIN_NATIONWIDE_SIMPLIFY = 0.001
 
+# Profiles loaded by etl.import_risk name their method. Older made-up profiles do
+# not, and must never be shown as if they were real, so every query skips them.
+
 # --- 1. All units of one level, as GeoJSON ---------------------------------
 LIST_SQL = text("""
     SELECT a.unit_code, a.name_en, a.name_ne, a.admin_level, a.parent_code,
@@ -28,6 +31,7 @@ LIST_SQL = text("""
            r.indicator_breakdown
     FROM admin_units a
     LEFT JOIN ward_risk_profiles r ON r.unit_code = a.unit_code
+         AND r.indicator_breakdown->>'method' IS NOT NULL
     WHERE a.admin_level = :level
       AND (CAST(:parent AS text) IS NULL OR a.parent_code = CAST(:parent AS text))
     ORDER BY a.unit_code
@@ -97,9 +101,9 @@ UNIT_SQL = text("""
     FROM admin_units WHERE unit_code = :code
 """)
 RISK_SQL = text("""
-    SELECT flood_score, landslide_score, earthquake_score, river_distance_m,
-           mean_slope_deg, impervious_surface_pct, indicator_breakdown
-    FROM ward_risk_profiles WHERE unit_code = :code
+    SELECT flood_score, landslide_score, earthquake_score, indicator_breakdown
+    FROM ward_risk_profiles
+    WHERE unit_code = :code AND indicator_breakdown->>'method' IS NOT NULL
 """)
 # A unit's incidents = its own + those of its direct children
 # (a municipality includes its wards).

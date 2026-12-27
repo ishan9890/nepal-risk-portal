@@ -31,7 +31,9 @@ def test_list_wards_is_valid_geojson(client):
     assert 6600 <= len(body["features"]) <= 6743
     feature = body["features"][0]
     assert feature["geometry"]["type"] == "MultiPolygon"
-    assert feature["properties"]["flood_score"] is not None
+    # Real, modelled profiles name their method (etl.import_risk).
+    assert feature["properties"]["indicator_breakdown"]["method"]
+    assert 0 <= feature["properties"]["flood_score"] <= 100
 
 
 def test_list_filtered_by_parent(client):
@@ -115,6 +117,7 @@ def test_unit_detail(client):
     assert body["unit"]["name_en"] == "Kathmandu Metropolitan City"
     assert body["unit"]["name_ne"].endswith("महानगरपालिका")
     assert body["unit"]["parent_code"] == "NP0327"
+    assert body["unit"]["population"] == 862400  # 2021 census
     assert body["incident_summary"]["incidents"] > 0
     assert 27.6 < body["center"]["lat"] < 27.8 and 85.2 < body["center"]["lon"] < 85.4
 
