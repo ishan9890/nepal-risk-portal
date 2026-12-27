@@ -20,13 +20,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Nepal Ward-Level Disaster Risk Intelligence API",
     version="0.1.0",
+    description="Early demo. Risk scores, terrain metrics and guidance documents are synthetic "
+                "placeholders, not an official risk assessment.",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
