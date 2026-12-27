@@ -7,7 +7,7 @@ Nepal Risk Portal is an interactive web map that shows disaster risk for every w
 ![Map of Nepal divided into its seven provinces, ready to drill down](docs/images/map-nepal.jpg)
 
 > [!WARNING]
-> **This is a work in progress and not an official risk assessment.** The administrative boundaries are real, but the risk scores, terrain metrics and guidance documents are still **synthetic placeholders** used for development. Do not use this portal for real emergency decisions.
+> **This is a work in progress and not an official risk assessment.** The boundaries and census population are real, and the hazard scores come from **published hazard models**, which are too coarse for decisions about a single place. The guidance documents are still **samples**. Do not use this portal for real emergency decisions.
 
 ---
 
@@ -17,7 +17,7 @@ Nepal is one of the most disaster-exposed countries in the world. Monsoon floods
 
 The ward is the smallest unit of local government in Nepal and the level where preparedness actually happens. This project aims to give residents, ward officials and responders a single, ward-level view that answers three questions:
 
-1. **How exposed is this ward?** A composite score built from rainfall, river proximity, slope, elevation, land cover and soil.
+1. **How exposed is this ward?** Flood, landslide and earthquake scores that rank it against every other ward, built from published hazard models.
 2. **What is happening now?** Rainfall forecasts for the next 24, 48 and 72 hours.
 3. **What should we do?** A short, grounded preparedness brief in plain English or Nepali.
 
@@ -26,8 +26,8 @@ The ward is the smallest unit of local government in Nepal and the level where p
 ## Key features
 
 - **Province to ward drill-down.** Click through all 7 provinces, 77 districts and 753 local levels (palikas) down to 6,709 wards, and use the breadcrumb to step back up. Each click loads only the area you open. Wards are drawn as a colour-coded choropleth; larger areas stay neutral because they have no score.
-- **Adjustable risk model.** Six sliders change how much each factor counts. The open wards recolour instantly because the score is computed in the browser.
-- **Ward Intelligence Drawer.** Click any ward to see its risk level, Nepali and English names, terrain metrics, incident history and a rainfall forecast with an alert level.
+- **Adjustable weights.** Three sliders change how much flood, landslide and earthquake count. The open wards recolour instantly because the score is computed in the browser.
+- **Ward Intelligence Drawer.** Click any ward to see its hazard scores and the modelled values behind them, census population, Nepali and English names, incident history and a rainfall forecast with an alert level.
 - **AI preparedness brief.** A bilingual (English and Nepali) brief for residents or officials, grounded in the ward's own data and retrieved guidance documents, with citations. When there are no shelter records it says so instead of inventing locations.
 - **Spatial API.** A FastAPI service with GeoJSON output, point-in-ward lookup, outline simplification and interactive OpenAPI docs.
 - **Real administrative boundaries.** Official Survey Department boundaries for provinces, districts and palikas, and OpenStreetMap ward boundaries, imported by a reproducible and reversible ETL script.
@@ -39,7 +39,7 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 | Kathmandu Metropolitan City at ward level | Ward drawer with an AI preparedness brief |
 |---|---|
-| ![Kathmandu wards coloured by synthetic demo scores, with the breadcrumb and risk weight sliders](docs/images/map-kathmandu.jpg) | ![Ward drawer showing rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
+| ![Kathmandu wards coloured by score, with the breadcrumb and weight sliders (older version with demo scores)](docs/images/map-kathmandu.jpg) | ![Ward drawer showing rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
 
 ---
 
@@ -58,13 +58,13 @@ The ward is the smallest unit of local government in Nepal and the level where p
    - PostGIS: boundaries, spatial lookups, GeoJSON output
    - pgvector: embeddings for document retrieval
 
- ETL scripts (backend/etl): boundary import, seeding, BIPAD incident sync, document embedding
+ ETL scripts (backend/etl): boundary import, census and hazard import, seeding, BIPAD incident sync, document embedding
 ```
 
 Design principles:
 
 - **The browser never talks to the database.** All data goes through the API, which holds the credentials.
-- **Scores are recomputed client-side.** Each ward stores six indicators between 0 and 1, so changing the weights needs no round trip.
+- **Scores are recomputed client-side.** Each ward stores three hazard scores from 0 to 100, so changing the weights needs no round trip.
 - **Spatial lookups tolerate shared edges.** A point on the border between two wards still resolves to a ward.
 - **External services are optional.** The map works without the weather or AI services; those panels show "unavailable" instead of failing.
 
@@ -86,7 +86,7 @@ nepal-risk-portal/
 ├── backend/
 │   ├── app/            # FastAPI app: routers, services, models, config
 │   ├── alembic/        # database migrations
-│   ├── etl/            # boundary import, seeding, BIPAD sync, document embedding
+│   ├── etl/            # boundary, census and hazard imports, seeding, BIPAD sync, document embedding
 │   ├── seed_data/      # sample incidents and guidance documents
 │   └── tests/          # pytest suite
 ├── frontend/
@@ -105,9 +105,11 @@ nepal-risk-portal/
 | Wards and Nepali names | [OpenStreetMap](https://www.openstreetmap.org/) via [Geofabrik](https://download.geofabrik.de/asia/nepal.html) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/), © OpenStreetMap contributors | Real (6,709 of 6,743 wards) |
 | Rainfall forecast | [Open-Meteo](https://open-meteo.com/), or based on data from [MET Norway](https://api.met.no/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Live |
 | Historical incidents | [BIPAD Portal](https://bipadportal.gov.np/), plus labelled sample records | Government of Nepal | Partly real |
-| Risk scores and terrain metrics | Generated from each ward code | n/a | **Synthetic** |
+| Population | [2021 census, Table 35](https://censusresults.nsonepal.gov.np/), National Statistics Office of Nepal | No open licence stated; all rights reserved by the source | Real |
+| Flood score | [METEOR / Fathom](https://zenodo.org/records/19053959) river flood map, 90 m | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) | Modelled |
+| Landslide score | [Kincey et al. 2023](https://zenodo.org/records/8307964) rainfall-triggered susceptibility, 30 m | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Modelled |
+| Earthquake score | [METEOR / GEM](https://zenodo.org/records/19002227) ground shaking, about 2.8 km | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), non-commercial only | Modelled |
 | Guidance documents | Illustrative sample paragraphs | n/a | **Synthetic** |
-| Population | Not yet available | n/a | Missing |
 
 A few wards are missing because their boundaries are absent or broken in OpenStreetMap. Rainfall alert thresholds are illustrative, not official. Full details, known gaps and licence obligations are in [docs/data-sources.md](docs/data-sources.md).
 
@@ -133,7 +135,9 @@ cp .env.example .env               # then set DATABASE_URL and GEMINI_API_KEY
 
 alembic upgrade head               # create the tables
 python -m etl.import_boundaries --replace   # real boundaries (about 440 MB download, 5 to 10 minutes)
-python -m etl.seed                 # risk profiles and sample incidents
+python -m etl.seed                 # sample incidents
+pip install -r requirements-etl.txt
+python -m etl.import_risk          # census population and hazard scores (about 735 MB download)
 
 uvicorn app.main:app --reload --port 8000
 ```
@@ -161,10 +165,10 @@ pytest -v
 ```
 
 - `tests/test_api.py` checks the API against a database loaded with the real boundaries.
-- `tests/test_import_boundaries.py` and `tests/test_ward_brief.py` run fully offline, with the database, Gemini and the weather service replaced by fakes:
+- The other test files run fully offline, with the database, Gemini and the weather service replaced by fakes:
 
 ```bash
-pytest tests/test_ward_brief.py tests/test_import_boundaries.py -v
+pytest --ignore tests/test_api.py -v
 ```
 
 Frontend tests and continuous integration are not set up yet.
@@ -185,7 +189,7 @@ Frontend tests and continuous integration are not set up yet.
 | Citizen hazard reporting with AI triage | Planned |
 | Admin triage dashboard | Planned |
 | Offline mode (PWA) | Planned |
-| Real risk indicators and population data | Planned |
+| Census population and modelled flood, landslide and earthquake scores | Done |
 | Hosting setup for Render and Vercel | Done, see [docs/deployment.md](docs/deployment.md) |
 | Docker Compose and CI | Planned |
 
@@ -195,7 +199,7 @@ Next steps, roughly in order:
 2. Build citizen hazard reporting: map pin, ward resolution, deduplication, photo upload and AI triage.
 3. Add a protected admin triage dashboard.
 4. Cache ward profiles, checklists and helpline numbers for offline use.
-5. Replace synthetic data with real indicators (Urban Atlas Nepal), census population and real disaster risk reduction documents.
+5. Replace the sample guidance with real disaster risk reduction documents.
 6. Containerise, add CI and move to a production tile provider.
 
 ---
@@ -212,10 +216,10 @@ For code changes, open an issue first to discuss the idea, then send a pull requ
 
 No licence has been chosen for the source code yet, so all rights are reserved by the author until a `LICENSE` file is added.
 
-Third-party data keeps its own licence. If you reuse the boundaries, credit the Survey Department of Nepal (CC BY-IGO) and © OpenStreetMap contributors (ODbL). A public database derived from the OpenStreetMap wards must also be offered under the ODbL.
+Third-party data keeps its own licence. If you reuse the boundaries, credit the Survey Department of Nepal (CC BY-IGO) and © OpenStreetMap contributors (ODbL). A public database derived from the OpenStreetMap wards or the METEOR flood map must also be offered under the ODbL. The earthquake data may not be used commercially, so a commercial version of the portal needs another source.
 
 ---
 
 ## Acknowledgements
 
-Survey Department of Nepal and the UN Resident Coordinator's Office in Nepal, OpenStreetMap contributors, Geofabrik, BIPAD Portal (Government of Nepal), Open-Meteo, MET Norway, MapLibre, Supabase, and the PostGIS, pgvector and pyosmium projects.
+Survey Department of Nepal and the UN Resident Coordinator's Office in Nepal, OpenStreetMap contributors, Geofabrik, BIPAD Portal (Government of Nepal), Open-Meteo, MET Norway, the National Statistics Office of Nepal, the METEOR project (British Geological Survey, Fathom, GEM Foundation), Kincey et al. at Durham University, MapLibre, Supabase, and the PostGIS, pgvector and pyosmium projects.

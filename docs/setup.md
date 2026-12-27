@@ -68,12 +68,14 @@ If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope Curr
 
 Create `backend/.env` from `.env.example` and fill in your real values (see [Environment variables](#environment-variables)).
 
-Create the tables, import the real boundaries, then load the sample data:
+Create the tables, import the real boundaries, load the sample incidents, then import the census population and hazard scores:
 
 ```
 alembic upgrade head
 python -m etl.import_boundaries --replace
 python -m etl.seed
+pip install -r requirements-etl.txt
+python -m etl.import_risk
 ```
 
 The import downloads about 440 MB the first time (the OpenStreetMap extract of Nepal and the Survey Department boundaries) into `backend/data/raw`, which git ignores. Later runs reuse those files; add `--refresh` to download them again. The import takes 5 to 10 minutes over the Supabase pooler. Expected counts at the end:
@@ -85,15 +87,22 @@ admin_units [municipality]: 753
 admin_units [ward]: 6709
 ```
 
-The ward count depends on the OpenStreetMap snapshot (see [Data sources and data quality](data-sources.md)). Both scripts are idempotent: running them again leaves the same counts.
+The ward count depends on the OpenStreetMap snapshot (see [Data sources and data quality](data-sources.md)). The scripts are idempotent: running them again leaves the same counts.
 
-How the import works and how to undo it:
+How the boundary import works and how to undo it:
 
 - Every change runs in one transaction, so a failed run changes nothing.
 - On its first run it copies the existing `admin_units`, `ward_risk_profiles` and every `unit_code` reference into the schema `boundary_backup`. Later runs leave that backup alone.
 - Without `--replace` it only adds the real units. With `--replace` it also re-links incidents and citizen reports to the real unit at their location and deletes the old synthetic units.
 - `python -m etl.import_boundaries --restore` rolls back to the backed-up units and links.
 - `python -m etl.seed --synthetic-boundaries` loads the old rectangle boundaries from `seed_data/admin_hierarchy.json`, for offline development.
+
+The census and hazard import (`etl.import_risk`) downloads about 735 MB and unpacks a 1.9 GB landslide raster into the same folder. `requirements-etl.txt` holds the packages only this script needs.
+
+- `python -m etl.import_risk --dry-run` only reads the database and writes the results to `backend/data/ward_risk_preview.csv`.
+- On its first real run it copies the current population and risk profiles into the schema `risk_backup`, and changes everything in one transaction.
+- `python -m etl.import_risk --restore` puts the saved values back.
+- [How the hazard scores work](data-sources.md#how-the-hazard-scores-work) explains the method and its limits.
 
 Optional steps:
 
@@ -170,7 +179,7 @@ cd frontend
 npm run dev
 ```
 
-Open http://localhost:3000. You should see Nepal with the status text "7 provinces". Click Bagmati, Kathmandu and then Kathmandu Metropolitan City to reach its wards. Click a ward to open the drawer, and drag the risk-weight sliders to recolor the wards. The breadcrumb takes you back up.
+Open http://localhost:3000. You should see Nepal with the status text "7 provinces". Click Bagmati, Kathmandu and then Kathmandu Metropolitan City to reach its wards. Click a ward to open the drawer, and drag the hazard-weight sliders to recolor the wards. The breadcrumb takes you back up.
 
 ## Testing and verification
 
@@ -183,7 +192,7 @@ pytest -v
 There are two groups of tests:
 
 - `tests/test_api.py` runs against your real Supabase database after `etl.import_boundaries --replace` and covers health, the official unit counts, GeoJSON output, parent filtering, outline simplification, input validation (`422`), point lookup including a ward-edge regression test, 404 handling, rainfall classification and the pgvector text format. It does not call Google.
-- `tests/test_import_boundaries.py` covers the boundary import helpers with tiny made-up files. It needs no network and no database.
+- `tests/test_import_boundaries.py` and `tests/test_import_risk.py` cover the import helpers with tiny made-up data. They need no network and no database; two raster tests are skipped without `requirements-etl.txt`.
 - `tests/test_weather.py` covers the rainfall forecast and its second source. It needs no network and no database.
 - `tests/test_ai_limits.py` covers the limits on Gemini usage and the CORS setting. It needs no network and no database.
 - `tests/test_ward_brief.py` covers the AI ward brief (`POST /api/v1/ai/ward-brief`) and the Gemini client. Gemini, the rainfall API and the database are replaced with fakes, so these tests need no network, no API key and no database. They check grounding of the prompt, citation mapping, the shelter guardrail, bilingual retrieval, data gaps, the retry on invalid model output, error codes (`404`, `422`, `502`, `503`) and the fallback to the second model.
@@ -191,7 +200,7 @@ There are two groups of tests:
 To run only the offline tests:
 
 ```
-pytest tests/test_ward_brief.py tests/test_import_boundaries.py tests/test_ai_limits.py tests/test_weather.py -v
+pytest --ignore tests/test_api.py -v
 ```
 
 Backend dependencies are pinned to exact versions in `requirements.txt`.
@@ -202,7 +211,7 @@ Manual checklist:
 2. `GET /api/v1/admin-units?level=municipality&simplify=0.001` returns 753 features.
 3. `GET /api/v1/admin-units/NP0327101-11` (Kathmandu ward 11) lists the sample Thapathali flooding incident.
 4. The map loads with "7 provinces". Clicking a province, district and palika drills down to its wards, the breadcrumb steps back up, and clicking a ward opens the drawer.
-5. Moving a risk-weight slider recolors the wards.
+5. Moving a hazard-weight slider recolors the wards.
 
 Continuous integration and frontend tests are not set up yet.
 
