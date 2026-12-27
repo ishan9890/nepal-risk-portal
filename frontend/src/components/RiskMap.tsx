@@ -11,6 +11,7 @@ import {
   type UnitCollection,
   type UnitProperties,
 } from "@/lib/admin";
+import { HAZARD_LABELS, type Pin, type PublicReport, type PublicReports } from "@/lib/reports";
 import { computeScore, type Weights } from "@/lib/risk";
 import Breadcrumb from "./Breadcrumb";
 
@@ -26,6 +27,15 @@ const PRESETS: Record<string, MapView> = {
 // The free API host sleeps when idle, so the first request can take about a minute.
 const SLOW_LOAD_MS = 4000;
 
+/** Close enough to put a pin on the right street. */
+const PIN_ZOOM = 14;
+
+/** Height of the report form where it covers the lower part of the map, as on a phone. */
+function coveredHeight(map: maplibregl.Map): number {
+  const { clientWidth, clientHeight } = map.getContainer();
+  return clientWidth < 640 ? clientHeight * 0.6 : 0;
+}
+
 const EMPTY: UnitCollection = { type: "FeatureCollection", features: [] };
 
 type LoadState = "loading" | "ready" | { error: string };
@@ -36,7 +46,31 @@ type Props = {
   selectedCode: string | null;
   onSelect: (code: string) => void;
   weights: Weights;
+  /** Approved citizen reports. */
+  reports: PublicReports | null;
+  /** While a visitor fills in a report, a click places the pin instead of opening an area. */
+  reporting: boolean;
+  onReport: () => void;
+  pin: Pin | null;
+  onPin: (pin: Pin) => void;
 };
+
+/** Popup content built from text nodes, so nothing in a report can become HTML. */
+function reportPopup(report: PublicReport): HTMLElement {
+  const box = document.createElement("div");
+  const line = (tag: string, text: string, className = "") => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    el.className = className;
+    box.append(el);
+  };
+  line("strong", `${HAZARD_LABELS[report.hazard_type]?.en ?? "Report"}${report.status === "resolved" ? " (resolved)" : ""}`);
+  line("p", report.public_summary, "whitespace-pre-line break-words");
+  const date = new Date(report.created_at).toLocaleDateString("en-GB");
+  line("p", `${report.area ?? "Nepal"}, reported ${date}`, "mt-1 text-xs text-gray-600");
+  line("p", "Citizen report, not an official warning. Place shown to about 100 m.", "text-xs text-gray-600");
+  return box;
+}
 
 /** Wards get a score from the current weights. Larger areas have none. */
 function withScores(units: UnitCollection, weights: Weights) {
@@ -49,11 +83,15 @@ function withScores(units: UnitCollection, weights: Weights) {
   };
 }
 
-export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weights }: Props) {
+export default function RiskMap({
+  view, onNavigate, selectedCode, onSelect, weights, reports, reporting, onReport, pin, onPin,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const cacheRef = useRef(new Map<string, UnitCollection>());
   const onUnitClickRef = useRef<(unit: UnitProperties) => void>(() => {});
+  const reportingRef = useRef(reporting);
+  const onPinRef = useRef(onPin);
   const [mapReady, setMapReady] = useState(false);
   const [units, setUnits] = useState<UnitCollection>(EMPTY);
   const [load, setLoad] = useState<LoadState>("loading");
@@ -70,6 +108,11 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
       else onNavigate({ path: [...view.path, { code: unit.unit_code, name: unit.name_en }] });
     };
   }, [load, onNavigate, onSelect, view]);
+
+  useEffect(() => {
+    reportingRef.current = reporting;
+    onPinRef.current = onPin;
+  }, [reporting, onPin]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -113,6 +156,7 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
     map.on("load", () => {
       map.addSource("parent", { type: "geojson", data: EMPTY });
       map.addSource("units", { type: "geojson", data: EMPTY });
+      map.addSource("reports", { type: "geojson", data: EMPTY });
 
       map.addLayer({
         id: "units-fill",
@@ -169,16 +213,43 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
         paint: { "line-color": "#111827", "line-width": 3 },
       });
 
+      // Citizen reports, in a colour that is not on the hazard scale
+      map.addLayer({
+        id: "reports",
+        type: "circle",
+        source: "reports",
+        paint: {
+          "circle-radius": 7,
+          "circle-color": ["case", ["==", ["get", "status"], "resolved"], "#6b7280", "#7c3aed"],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 2,
+        },
+      });
+
+      map.on("click", (e) => {
+        if (reportingRef.current) {
+          onPinRef.current({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+          return;
+        }
+        const report = map.queryRenderedFeatures(e.point, { layers: ["reports"] })[0];
+        if (!report) return;
+        tooltip.remove();
+        new maplibregl.Popup({ offset: 10, maxWidth: "280px" })
+          .setLngLat((report.geometry as GeoJSON.Point).coordinates as [number, number])
+          .setDOMContent(reportPopup(report.properties as PublicReport))
+          .addTo(map);
+      });
       map.on("click", "units-fill", (e) => {
         const unit = e.features?.[0]?.properties;
-        if (!unit) return;
+        if (!unit || reportingRef.current) return;
+        if (map.queryRenderedFeatures(e.point, { layers: ["reports"] }).length) return;
         tooltip.remove();
         onUnitClickRef.current(unit as UnitProperties);
       });
       map.on("mousemove", "units-fill", (e) => {
         const unit = e.features?.[0]?.properties;
         if (!unit) return;
-        map.getCanvas().style.cursor = "pointer";
+        map.getCanvas().style.cursor = reportingRef.current ? "crosshair" : "pointer";
         tooltip.setLngLat(e.lngLat).setText(unit.name_en).addTo(map);
       });
       map.on("mouseleave", "units-fill", () => {
@@ -270,12 +341,56 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
     ]);
   }, [selectedCode, mapReady]);
 
+  useEffect(() => {
+    if (!mapReady || !reports) return;
+    (mapRef.current?.getSource("reports") as maplibregl.GeoJSONSource).setData(reports);
+  }, [reports, mapReady]);
+
+  // Keep the area on screen in view while the form covers part of the map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !reporting) return;
+    const shift = coveredHeight(map) / 2;
+    if (shift === 0) return;
+    map.panBy([0, shift]);
+    return () => {
+      if (mapRef.current === map) map.panBy([0, -shift]);
+    };
+  }, [reporting, mapReady]);
+
+  // Show the pin of the report being written, and move close enough to check it
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !pin) return;
+    const marker = new maplibregl.Marker({ color: "#7c3aed", draggable: true })
+      .setLngLat([pin.lon, pin.lat])
+      .addTo(map);
+    marker.on("dragend", () => {
+      const { lat, lng } = marker.getLngLat();
+      onPinRef.current({ lat, lon: lng });
+    });
+    if (map.getZoom() < PIN_ZOOM || !map.getBounds().contains([pin.lon, pin.lat])) {
+      map.easeTo({
+        center: [pin.lon, pin.lat],
+        zoom: Math.max(map.getZoom(), PIN_ZOOM),
+        offset: [0, -coveredHeight(map) / 2],
+      });
+    }
+    return () => {
+      marker.remove();
+    };
+  }, [pin, mapReady]);
+
   const count = units.features.length;
+  const reportCount = reports?.features.length ?? 0;
 
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute left-3 top-3 z-10 flex max-w-80 flex-col gap-2 rounded bg-white/90 p-3 text-sm text-black shadow">
+      {/* On a phone the report form needs the space, so that some map is left to click */}
+      <div
+        className={`absolute left-3 top-3 z-10 max-w-80 flex-col gap-2 rounded bg-white/90 p-3 text-sm text-black shadow ${reporting ? "hidden sm:flex" : "flex"}`}
+      >
         <div className="font-semibold">Nepal Risk Portal</div>
         <div className="flex gap-2">
           {Object.entries(PRESETS).map(([label, preset]) => (
@@ -294,7 +409,8 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
             (slow
               ? "Waking up the demo server. The first visit can take about a minute..."
               : `Loading ${many}...`)}
-          {load === "ready" && `${count} ${count === 1 ? one : many}. Click a ${one} to open it.`}
+          {load === "ready" && reporting && "Click the map to place your pin."}
+          {load === "ready" && !reporting && `${count} ${count === 1 ? one : many}. Click a ${one} to open it.`}
           {typeof load === "object" && (
             <>
               Could not load {many}: {load.error}.{" "}
@@ -304,6 +420,20 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
             </>
           )}
         </div>
+        {!reporting && (
+          <button
+            onClick={onReport}
+            className="rounded bg-violet-700 px-2 py-1 text-white hover:bg-violet-800"
+          >
+            Report a hazard / रिपोर्ट गर्नुहोस्
+          </button>
+        )}
+        {reportCount > 0 && (
+          <p className="text-xs text-gray-600">
+            <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-violet-700" />
+            {reportCount} citizen {reportCount === 1 ? "report" : "reports"} from the last 30 days
+          </p>
+        )}
         <p className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">
           Early demo, not an official risk assessment. Do not use it for safety decisions.
         </p>
