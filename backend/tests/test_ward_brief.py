@@ -57,7 +57,10 @@ class FakeSession:
         } if unit else None
         self.risk = {
             "flood_score": 82, "landslide_score": 35, "earthquake_score": 60,
-            "river_distance_m": 120, "mean_slope_deg": 4.5, "impervious_surface_pct": 55,
+            "indicator_breakdown": {
+                "method": "modelled-test", "flood_area_pct": 31.5,
+                "landslide_susceptibility": 0.2, "earthquake_pga_g": 0.41,
+            },
         } if risk else None
         self.local_n = local_n
         self.docs = docs if docs is not None else {
@@ -97,7 +100,7 @@ def doc(title: str, section: str, lang: str, similarity: float, text: str) -> di
 # ---------------------------------------------------------------- fake Gemini
 def model_json(**overrides: Any) -> str:
     out = {
-        "risk_summary": "Flood is the strongest hazard here. The river is 120 m away.",
+        "risk_summary": "Flood ranks highest here. A modelled flood covers 31.5% of the land.",
         "immediate_actions": [
             {"priority": 2, "action": "Prepare an emergency kit", "rationale": "Heavy rain is forecast."},
             {"priority": 1, "action": "Move valuables upstairs", "rationale": "The ward is close to the river."},
@@ -187,12 +190,13 @@ def test_prompt_is_grounded_in_ward_data(api, gemini):
     assert brief.ROLE_TEXT["ward_official"] in prompt
     assert "Test Ward 1" in prompt
     assert "HAZARD RANKING (highest first): flood 82, earthquake 60, landslide 35" in prompt
+    assert "31.5% of the land is under water in a modelled 1-in-100-year river flood" in prompt
+    assert "ground shaking of 0.41 g" in prompt
     assert "alert level high" in prompt
     assert "[D1] Flood Preparedness Guide, section 2.1" in prompt
 
 
 def test_unknown_population_is_stated(api, db, gemini):
-    # Real boundaries come without population figures.
     db.unit["population"] = None
     post(api)
     prompt = gemini.prompts[0]
@@ -237,8 +241,8 @@ def test_low_similarity_documents_are_dropped(api, db, gemini):
 def test_missing_risk_profile_is_reported(api, db, gemini):
     db.risk = None
     body = post(api).json()
-    assert "No terrain or risk profile exists for this unit." in body["data_gaps"]
-    assert "RISK SCORES: none available for this unit" in gemini.prompts[0]
+    assert "No hazard scores exist for this unit." in body["data_gaps"]
+    assert "HAZARD SCORES: none available for this unit" in gemini.prompts[0]
 
 
 def test_weather_outage_is_reported_not_fatal(api, monkeypatch, gemini):
