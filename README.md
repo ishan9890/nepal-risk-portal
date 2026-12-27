@@ -91,7 +91,8 @@ nepal-risk-portal/
 │   └── tests/          # pytest suite
 ├── frontend/
 │   └── src/            # Next.js app, map and drawer components, API client
-└── docs/               # setup guide, API reference, data sources, screenshots
+├── docs/               # setup and deployment guides, API reference, data sources, screenshots
+└── render.yaml         # hosting configuration for the API
 ```
 
 ---
@@ -185,7 +186,8 @@ Frontend tests and continuous integration are not set up yet.
 | Admin triage dashboard | Planned |
 | Offline mode (PWA) | Planned |
 | Real risk indicators and population data | Planned |
-| Docker Compose, CI and deployment | Planned |
+| Hosting setup for Render and Vercel | Done, see [docs/deployment.md](docs/deployment.md) |
+| Docker Compose and CI | Planned |
 
 Next steps, roughly in order:
 
@@ -194,7 +196,7 @@ Next steps, roughly in order:
 3. Add a protected admin triage dashboard.
 4. Cache ward profiles, checklists and helpline numbers for offline use.
 5. Replace synthetic data with real indicators (Urban Atlas Nepal), census population and real disaster risk reduction documents.
-6. Containerise, add CI and deploy with a production tile provider.
+6. Containerise, add CI and move to a production tile provider.
 
 ---
 
