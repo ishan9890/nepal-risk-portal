@@ -20,6 +20,9 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      # From "python -m app.hash_password". The admin sign-in stays off without it.
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
       - key: GEN_MODEL
         value: gemini-3.5-flash-lite
       - key: GEN_FALLBACK_MODEL

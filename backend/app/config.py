@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     ai_hourly_limit_per_client: int = 0
     # Header in which the hosting proxy passes the visitor's address.
     client_ip_header: str = ""
+    # Citizen reports accepted per visitor and hour, and from everyone in 24 hours.
+    report_hourly_limit_per_client: int = 5
+    report_daily_limit: int = 200
+    # Made by "python -m app.hash_password". Empty turns the admin dashboard off.
+    admin_password_hash: str = ""
+    # Lets the admin send a report's text to Gemini for a suggested category and severity.
+    report_ai_triage: bool = False
     # Second rainfall source, used when Open-Meteo fails. MET Norway requires a website or
     # contact address here; empty turns it off.
     met_norway_user_agent: str = ""

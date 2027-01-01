@@ -57,30 +57,35 @@ export default function BriefPanel({ code }: { code: string }) {
     }
   }
 
+  const label = "block text-sm text-ink-soft";
+
   return (
     <section>
-      <h3 className="mb-2 text-sm font-semibold">Preparedness brief (AI)</h3>
+      <h2 className="heading">Preparedness brief</h2>
+      <p className="mt-0.5 text-sm text-ink-soft">
+        An AI writes a short plan from this ward&apos;s scores, its forecast and guidance documents.
+      </p>
 
-      <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-gray-700">
-          I am a
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className={label}>
+          Written for
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as Role)}
             disabled={loading}
-            className="mt-1 w-full rounded border border-gray-300 bg-white p-1 text-sm text-gray-900"
+            className="field mt-1 text-base text-ink"
           >
-            <option value="resident">Resident</option>
-            <option value="ward_official">Ward official</option>
+            <option value="resident">Residents</option>
+            <option value="ward_official">Ward officials</option>
           </select>
         </label>
-        <label className="text-xs text-gray-700">
+        <label className={label}>
           Language
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value as Lang)}
             disabled={loading}
-            className="mt-1 w-full rounded border border-gray-300 bg-white p-1 text-sm text-gray-900"
+            className="field mt-1 text-base text-ink"
           >
             <option value="en">English</option>
             <option value="ne">नेपाली</option>
@@ -89,38 +94,36 @@ export default function BriefPanel({ code }: { code: string }) {
         </label>
       </div>
 
-      <button
-        onClick={generate}
-        disabled={loading}
-        className="mt-2 w-full rounded bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
-      >
-        {loading ? `Generating... ${elapsed}s` : brief ? "Generate again" : "Generate preparedness brief"}
+      <button onClick={generate} disabled={loading} className="btn btn-ink mt-3 w-full">
+        {loading ? `Writing the brief... ${elapsed}s` : brief ? "Write it again" : "Write a brief"}
       </button>
       {loading && (
-        <p className="mt-1 text-xs text-gray-600">
-          This can take 10 to 30 seconds when the AI service is busy.
-        </p>
+        <p className="mt-2 text-sm text-ink-soft">This can take 10 to 30 seconds when the AI service is busy.</p>
       )}
 
       {error && (
-        <div role="alert" className="mt-2 rounded bg-red-50 p-2 text-sm text-red-800">
+        <p role="alert" className="mt-3 rounded-md bg-alarm-wash px-3 py-2 text-alarm">
           {error}
-        </div>
+        </p>
       )}
 
       {brief && (
-        <div className="mt-3 space-y-3 text-sm">
-          <p className="whitespace-pre-line text-gray-900">{brief.risk_summary}</p>
+        <div className="enter-deeper mt-6 space-y-6">
+          <p className="whitespace-pre-line text-lg leading-snug">{brief.risk_summary}</p>
 
           <div>
-            <h4 className="mb-1 font-semibold">Immediate actions</h4>
-            <ol className="space-y-2">
+            <h3 className="heading">Do these first</h3>
+            <ol>
               {brief.immediate_actions.map((a) => (
-                <li key={a.priority + a.action} className="rounded border border-gray-200 p-2">
-                  <div className="whitespace-pre-line font-medium text-gray-900">
-                    {a.priority}. {a.action}
+                <li
+                  key={a.priority + a.action}
+                  className="grid grid-cols-[1.25rem_1fr] gap-x-2 border-b border-line py-3 last:border-0"
+                >
+                  <span className="font-semibold tabular-nums">{a.priority}</span>
+                  <div>
+                    <p className="whitespace-pre-line font-medium leading-snug">{a.action}</p>
+                    <p className="mt-0.5 whitespace-pre-line text-[15px] leading-snug text-ink-soft">{a.rationale}</p>
                   </div>
-                  <div className="whitespace-pre-line text-xs text-gray-700">{a.rationale}</div>
                 </li>
               ))}
             </ol>
@@ -128,8 +131,8 @@ export default function BriefPanel({ code }: { code: string }) {
 
           {brief.nearest_safe_zones_or_protocols.length > 0 && (
             <div>
-              <h4 className="mb-1 font-semibold">Safe zones and protocols</h4>
-              <ul className="list-disc space-y-1 pl-5 text-gray-900">
+              <h3 className="heading">Safe places and procedures</h3>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
                 {brief.nearest_safe_zones_or_protocols.map((p, i) => (
                   <li key={i} className="whitespace-pre-line">{p}</li>
                 ))}
@@ -138,9 +141,9 @@ export default function BriefPanel({ code }: { code: string }) {
           )}
 
           {brief.data_gaps.length > 0 && (
-            <div className="rounded bg-amber-50 p-2 text-xs text-amber-900">
-              <div className="mb-1 font-semibold">Missing information</div>
-              <ul className="list-disc space-y-0.5 pl-4">
+            <div className="rounded-md bg-caution-wash px-3 py-2.5 text-sm">
+              <h3 className="font-semibold">What this brief is missing</h3>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
                 {brief.data_gaps.map((g, i) => (
                   <li key={i}>{g}</li>
                 ))}
@@ -148,10 +151,10 @@ export default function BriefPanel({ code }: { code: string }) {
             </div>
           )}
 
-          <div>
-            <h4 className="mb-1 font-semibold">Sources</h4>
+          <div className="text-sm text-ink-soft">
+            <h3 className="font-semibold text-ink">Sources</h3>
             {brief.citations.length > 0 ? (
-              <ul className="list-disc space-y-0.5 pl-5 text-xs text-gray-700">
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
                 {brief.citations.map((c, i) => (
                   <li key={i}>
                     {c.source_title}
@@ -160,16 +163,11 @@ export default function BriefPanel({ code }: { code: string }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-gray-600">No guidance documents were cited.</p>
+              <p className="mt-1">No guidance documents were cited.</p>
             )}
-            <p className="mt-1 text-xs text-gray-600">
-              Rainfall based on data from Open-Meteo or MET Norway, when available.
-            </p>
+            <p className="mt-2">Rainfall based on data from Open-Meteo or MET Norway, when available.</p>
+            <p className="mt-2 whitespace-pre-line">{brief.disclaimer}</p>
           </div>
-
-          <p className="border-t border-gray-200 pt-2 text-[11px] text-gray-600 whitespace-pre-line">
-            {brief.disclaimer}
-          </p>
         </div>
       )}
     </section>

@@ -96,7 +96,7 @@ class CitizenReport(Base):
             name="ck_reports_severity",
         ),
         CheckConstraint(
-            "status in ('pending','verified','dispatched','resolved')",
+            "status in ('pending','verified','dispatched','resolved','rejected')",
             name="ck_reports_status",
         ),
         Index("idx_reports_location", "location", postgresql_using="gist"),
@@ -106,7 +106,10 @@ class CitizenReport(Base):
     unit_code: Mapped[str | None] = mapped_column(
         String(50), ForeignKey("admin_units.unit_code"), index=True
     )
+    hazard_type: Mapped[str] = mapped_column(String(50), server_default="other")
+    # The visitor's own words. Only the admin sees them; the public sees public_summary.
     description: Mapped[str] = mapped_column(Text)
+    public_summary: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(Text)
     location = mapped_column(
         Geometry("POINT", srid=4326, spatial_index=False), nullable=False
@@ -118,8 +121,9 @@ class CitizenReport(Base):
     cluster_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), server_default=func.now(), index=True
     )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DrrDocument(Base):

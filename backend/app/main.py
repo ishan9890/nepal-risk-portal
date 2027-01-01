@@ -5,11 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import settings
-from app.routers import admin_units, health
+from app.routers import admin, admin_units, ai, documents, health, reports, weather
 from app.session import engine
-from app.routers import admin_units, health, weather
-from app.routers import admin_units, documents, health, weather
-from app.routers import admin_units, ai, documents, health, weather
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,7 +25,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -41,3 +38,5 @@ app.include_router(admin_units.router, prefix="/api/v1")
 app.include_router(weather.router, prefix="/api/v1")
 app.include_router(documents.router, prefix="/api/v1")
 app.include_router(ai.router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")
+app.include_router(admin.router, prefix="/api/v1")

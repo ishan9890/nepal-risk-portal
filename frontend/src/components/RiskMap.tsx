@@ -3,40 +3,54 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import {
-  boundsOf,
-  fetchChildren,
-  levelFor,
-  type MapView,
-  type UnitCollection,
-  type UnitProperties,
-} from "@/lib/admin";
-import { computeScore, type Weights } from "@/lib/risk";
-import Breadcrumb from "./Breadcrumb";
+import { boundsOf, type MapView, type UnitCollection, type UnitProperties } from "@/lib/admin";
+import { labelsFor } from "@/lib/labels";
+import { HAZARD_LABELS, type Pin, type PublicReport, type PublicReports } from "@/lib/reports";
+import { computeScore, NO_DATA_COLOUR, RAMP, type Weights } from "@/lib/risk";
 
-const PRESETS: Record<string, MapView> = {
-  "All Nepal": { path: [] },
-  // The valley spans three districts of Bagmati.
-  "Kathmandu Valley": {
-    path: [{ code: "NP03", name: "Bagmati" }],
-    focus: [85.2, 27.6, 85.5, 27.8],
-  },
-};
-
-// The free API host sleeps when idle, so the first request can take about a minute.
-const SLOW_LOAD_MS = 4000;
+/** Close enough to put a pin on the right street. */
+const PIN_ZOOM = 14;
 
 const EMPTY: UnitCollection = { type: "FeatureCollection", features: [] };
 
-type LoadState = "loading" | "ready" | { error: string };
-
 type Props = {
-  view: MapView;
-  onNavigate: (view: MapView) => void;
+  /** null until the address of the page has been read */
+  view: MapView | null;
+  /** The units to draw. While the next area loads, these are still the previous ones. */
+  units: UnitCollection;
+  /** The areas beside the open one, drawn faintly so that you can step sideways. */
+  around: UnitCollection;
+  ready: boolean;
+  onOpen: (unit: UnitProperties) => void;
+  onOpenNeighbour: (unit: UnitProperties) => void;
   selectedCode: string | null;
-  onSelect: (code: string) => void;
+  hovered: string | null;
+  onHover: (code: string | null) => void;
   weights: Weights;
+  /** Approved citizen reports. */
+  reports: PublicReports | null;
+  /** While a visitor fills in a report, a click places the pin instead of opening an area. */
+  reporting: boolean;
+  pin: Pin | null;
+  onPin: (pin: Pin) => void;
 };
+
+/** Popup content built from text nodes, so nothing in a report can become HTML. */
+function reportPopup(report: PublicReport): HTMLElement {
+  const box = document.createElement("div");
+  const line = (tag: string, text: string, className = "") => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    el.className = className;
+    box.append(el);
+  };
+  line("strong", `${HAZARD_LABELS[report.hazard_type]?.en ?? "Report"}${report.status === "resolved" ? " (resolved)" : ""}`);
+  line("p", report.public_summary, "whitespace-pre-line break-words");
+  const date = new Date(report.created_at).toLocaleDateString("en-GB");
+  line("p", `${report.area ?? "Nepal"}, reported ${date}`, "mt-1.5 text-ink-soft");
+  line("p", "Citizen report, not an official warning. Place shown to about 100 m.", "text-[13px] text-ink-soft");
+  return box;
+}
 
 /** Wards get a score from the current weights. Larger areas have none. */
 function withScores(units: UnitCollection, weights: Weights) {
@@ -49,35 +63,47 @@ function withScores(units: UnitCollection, weights: Weights) {
   };
 }
 
-export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weights }: Props) {
+const rampStops = RAMP.flatMap(([score, colour]) => [score, colour]);
+const hover: maplibregl.ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
+const isWard: maplibregl.ExpressionSpecification = ["==", ["get", "admin_level"], "ward"];
+
+/** Hide the labels that would overlap a larger area's label. */
+function thinLabels(markers: maplibregl.Marker[]) {
+  const boxes = markers.map((m) => m.getElement().getBoundingClientRect());
+  const kept: DOMRect[] = [];
+  markers.forEach((m, i) => {
+    const box = boxes[i];
+    const clash = kept.some(
+      (k) => box.left < k.right + 2 && box.right + 2 > k.left && box.top < k.bottom && box.bottom > k.top,
+    );
+    m.getElement().style.visibility = clash ? "hidden" : "visible";
+    if (!clash) kept.push(box);
+  });
+}
+
+export default function RiskMap({
+  view, units, around, ready, onOpen, onOpenNeighbour, selectedCode, hovered, onHover, weights, reports, reporting, pin, onPin,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const cacheRef = useRef(new Map<string, UnitCollection>());
-  const onUnitClickRef = useRef<(unit: UnitProperties) => void>(() => {});
   const [mapReady, setMapReady] = useState(false);
-  const [units, setUnits] = useState<UnitCollection>(EMPTY);
-  const [load, setLoad] = useState<LoadState>("loading");
-  const [slow, setSlow] = useState(false);
-  const [attempt, setAttempt] = useState(0);
 
-  const { level, one, many } = levelFor(view.path);
-
-  // The map's click handler is created once, so it reads the latest callback from a ref.
+  // The map's handlers are created once, so they read the latest props from a ref.
+  const latest = useRef({ ready, onOpen, onOpenNeighbour, onHover, reporting, onPin });
   useEffect(() => {
-    onUnitClickRef.current = (unit) => {
-      if (load !== "ready") return; // the previous area is still on screen
-      if (unit.admin_level === "ward") onSelect(unit.unit_code);
-      else onNavigate({ path: [...view.path, { code: unit.unit_code, name: unit.name_en }] });
-    };
-  }, [load, onNavigate, onSelect, view]);
+    latest.current = { ready, onOpen, onOpenNeighbour, onHover, reporting, onPin };
+  });
 
   useEffect(() => {
     if (!containerRef.current) return;
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      center: [84.124, 28.3949],
-      zoom: 6,
+      bounds: [80.05, 26.34, 88.21, 30.45],
+      fitBoundsOptions: { padding: 32 },
+      dragRotate: false,
+      pitchWithRotate: false,
+      attributionControl: { compact: false },
       style: {
         version: 8,
         sources: {
@@ -90,30 +116,55 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
           },
         },
         layers: [
+          { id: "ground", type: "background", paint: { "background-color": "#dce5e6" } },
           {
             id: "osm",
             type: "raster",
             source: "osm",
-            // A little extra contrast keeps street and place labels crisp under the risk colours.
-            paint: { "raster-contrast": 0.2 },
+            // Nearly grey, so that only the hazard has colour. Streets appear once they help.
+            paint: {
+              "raster-saturation": -0.9,
+              "raster-contrast": 0.1,
+              "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, 0, 10.5, 0.85],
+            },
           },
         ],
       },
     });
     mapRef.current = map;
-    map.addControl(new maplibregl.NavigationControl(), "bottom-left");
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
     const tooltip = new maplibregl.Popup({
       className: "unit-tooltip",
       closeButton: false,
       closeOnClick: false,
-      offset: 12,
+      offset: 14,
     });
+    // A finger has no hover, so the tooltip would only flash before each tap.
+    const canHover = window.matchMedia("(hover: hover)").matches;
 
-    map.on("load", () => {
-      map.addSource("parent", { type: "geojson", data: EMPTY });
-      map.addSource("units", { type: "geojson", data: EMPTY });
+    // Not "load", which also waits for the street tiles and would hold back the data.
+    map.on("style.load", () => {
+      map.addSource("around", { type: "geojson", data: EMPTY, promoteId: "unit_code" });
+      map.addSource("units", { type: "geojson", data: EMPTY, promoteId: "unit_code" });
+      map.addSource("reports", { type: "geojson", data: EMPTY });
 
+      map.addLayer({
+        id: "around-fill",
+        type: "fill",
+        source: "around",
+        paint: {
+          "fill-color": "#f4f8f8",
+          "fill-opacity": ["interpolate", ["linear"], ["zoom"], 8, ["case", hover, 1, 0.65], 11, ["case", hover, 0.6, 0.15]],
+        },
+      });
+      map.addLayer({
+        id: "around-line",
+        type: "line",
+        source: "around",
+        paint: { "line-color": "#8fa5aa", "line-width": 0.75 },
+      });
       map.addLayer({
         id: "units-fill",
         type: "fill",
@@ -122,25 +173,18 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
           // Lighter when zoomed in so the street and place labels underneath stay readable.
           "fill-opacity": [
             "interpolate", ["linear"], ["zoom"],
-            7, ["case", ["==", ["get", "admin_level"], "ward"], 0.7, 0.25],
-            12, ["case", ["==", ["get", "admin_level"], "ward"], 0.45, 0.2],
-            15, ["case", ["==", ["get", "admin_level"], "ward"], 0.3, 0.15],
+            9, ["case", isWard, 0.9, 1],
+            12, ["case", isWard, 0.72, 0.7],
+            15, ["case", isWard, 0.4, 0.3],
           ],
-          // One neutral colour for areas without a score, so they never look like a risk rating.
+          // Areas without a score stay out of the hazard colours, so they never look like a rating.
           "fill-color": [
             "case",
             ["has", "risk_score"],
-            [
-              "interpolate",
-              ["linear"],
-              ["get", "risk_score"],
-              0, "#2b83ba",
-              25, "#abdda4",
-              50, "#ffffbf",
-              75, "#fdae61",
-              100, "#d7191c",
-            ],
-            "#64748b",
+            ["interpolate", ["linear"], ["get", "risk_score"], ...rampStops] as unknown as maplibregl.ExpressionSpecification,
+            isWard, NO_DATA_COLOUR,
+            hover, "#86a9b0",
+            "#a8c3c8",
           ],
         },
       });
@@ -148,17 +192,16 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
         id: "units-line",
         type: "line",
         source: "units",
-        paint: {
-          "line-color": "#334155",
-          "line-width": ["case", ["==", ["get", "admin_level"], "ward"], 0.8, 1.5],
-        },
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#ffffff", "line-width": ["case", isWard, 1, 1.5] },
       });
-      // Outline of the open area, which also shows where a ward is missing from the data
+      // The ward or area under the pointer, or under it in the list
       map.addLayer({
-        id: "parent-line",
+        id: "units-hover",
         type: "line",
-        source: "parent",
-        paint: { "line-color": "#1e293b", "line-width": 2.5 },
+        source: "units",
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#17333b", "line-width": 2, "line-opacity": ["case", hover, 1, 0] },
       });
       // Thick outline for the selected ward (the filter matches nothing at first)
       map.addLayer({
@@ -166,25 +209,62 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
         type: "line",
         source: "units",
         filter: ["==", ["get", "unit_code"], ""],
-        paint: { "line-color": "#111827", "line-width": 3 },
+        layout: { "line-join": "round" },
+        paint: { "line-color": "#0f252b", "line-width": 3.5 },
       });
 
-      map.on("click", "units-fill", (e) => {
-        const unit = e.features?.[0]?.properties;
-        if (!unit) return;
+      // Citizen reports, in a colour that is not on the hazard scale
+      map.addLayer({
+        id: "reports",
+        type: "circle",
+        source: "reports",
+        paint: {
+          "circle-radius": 7,
+          "circle-color": ["case", ["==", ["get", "status"], "resolved"], "#6f858b", "#0b6fa4"],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 2.5,
+        },
+      });
+
+      map.on("click", (e) => {
+        if (latest.current.reporting) {
+          latest.current.onPin({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+          return;
+        }
+        // The topmost thing under the pointer wins: a report, then a unit, then a neighbour.
+        const [hit] = map.queryRenderedFeatures(e.point, { layers: ["reports", "units-fill", "around-fill"] });
+        if (!hit) return;
         tooltip.remove();
-        onUnitClickRef.current(unit as UnitProperties);
+        if (hit.layer.id === "reports") {
+          new maplibregl.Popup({ offset: 12, maxWidth: "280px" })
+            .setLngLat((hit.geometry as GeoJSON.Point).coordinates as [number, number])
+            .setDOMContent(reportPopup(hit.properties as PublicReport))
+            .addTo(map);
+        } else if (latest.current.ready) {
+          // Otherwise the previous area is still on screen
+          const open = hit.layer.id === "units-fill" ? latest.current.onOpen : latest.current.onOpenNeighbour;
+          open(hit.properties as UnitProperties);
+        }
       });
-      map.on("mousemove", "units-fill", (e) => {
-        const unit = e.features?.[0]?.properties;
-        if (!unit) return;
-        map.getCanvas().style.cursor = "pointer";
-        tooltip.setLngLat(e.lngLat).setText(unit.name_en).addTo(map);
-      });
-      map.on("mouseleave", "units-fill", () => {
-        map.getCanvas().style.cursor = "";
-        tooltip.remove();
-      });
+
+      if (canHover) {
+        map.on("mousemove", (e) => {
+          const [hit] = map.queryRenderedFeatures(e.point, { layers: ["reports", "units-fill", "around-fill"] });
+          map.getCanvas().style.cursor = latest.current.reporting ? "crosshair" : hit ? "pointer" : "";
+          const unit = hit && hit.layer.id !== "reports" ? (hit.properties as UnitProperties & { risk_score?: number }) : null;
+          latest.current.onHover(unit?.unit_code ?? null);
+          if (!unit) {
+            tooltip.remove();
+            return;
+          }
+          const score = unit.risk_score !== undefined ? `, ${Math.round(unit.risk_score)} out of 100` : "";
+          tooltip.setLngLat(e.lngLat).setText(unit.name_en + score).addTo(map);
+        });
+        map.on("mouseout", () => {
+          latest.current.onHover(null);
+          tooltip.remove();
+        });
+      }
 
       setMapReady(true);
     });
@@ -196,123 +276,116 @@ export default function RiskMap({ view, onNavigate, selectedCode, onSelect, weig
     };
   }, []);
 
-  // Load the units of the open area, then zoom to them
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
-    const ctrl = new AbortController();
-    const cache = cacheRef.current;
-    const parent = view.path.at(-1);
-    const key = parent?.code ?? "";
-
-    const show = (next: UnitCollection) => {
-      const outline = [...cache.values()]
-        .flatMap((c) => c.features)
-        .filter((f) => f.properties.unit_code === parent?.code);
-      (map.getSource("parent") as maplibregl.GeoJSONSource).setData({
-        type: "FeatureCollection",
-        features: outline,
-      });
-      setUnits(next);
-      setLoad("ready");
-      const bounds = view.focus ?? boundsOf(next);
-      if (!bounds) return;
-      // Leave room for the panels on the left, except on small screens
-      const left = map.getContainer().clientWidth >= 1024 ? 340 : 40;
-      map.fitBounds(bounds, {
-        padding: { top: 40, right: 40, bottom: 40, left },
-        duration: 1000,
-      });
-    };
-
-    const cached = cache.get(key);
-    if (cached) {
-      show(cached);
-      return;
-    }
-
-    setLoad("loading");
-    fetchChildren(view.path, ctrl.signal)
-      .then((next) => {
-        if (ctrl.signal.aborted) return;
-        cache.set(key, next);
-        show(next);
-      })
-      .catch((e: Error) => {
-        if (!ctrl.signal.aborted) setLoad({ error: e.message });
-      });
-    return () => ctrl.abort(); // a newer area replaces this one
-  }, [view, mapReady, attempt]);
-
-  useEffect(() => {
-    if (load !== "loading") return;
-    const id = setTimeout(() => setSlow(true), SLOW_LOAD_MS);
-    return () => {
-      clearTimeout(id);
-      setSlow(false);
-    };
-  }, [load]);
-
-  // Draw the units, and recolour the wards when a weight changes
+  // Draw the units, and recolour the wards when the hazard mix changes
   useEffect(() => {
     if (!mapReady) return;
     const source = mapRef.current?.getSource("units") as maplibregl.GeoJSONSource | undefined;
     source?.setData(withScores(units, weights));
   }, [units, weights, mapReady]);
 
+  // The neighbours, without the open area itself
+  const openCode = view?.path.at(-1)?.code;
+  useEffect(() => {
+    if (!mapReady) return;
+    const features = around.features.filter((f) => f.properties.unit_code !== openCode);
+    (mapRef.current?.getSource("around") as maplibregl.GeoJSONSource).setData({ ...around, features });
+  }, [around, openCode, mapReady]);
+
+  // Names or ward numbers on the map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const markers = labelsFor(units).map(({ text, at }) => {
+      const element = document.createElement("div");
+      element.className = "map-label";
+      element.setAttribute("aria-hidden", "true"); // the list beside the map has the same names
+      const span = document.createElement("span");
+      span.textContent = text;
+      element.append(span);
+      return new maplibregl.Marker({ element }).setLngLat(at).addTo(map);
+    });
+    const thin = () => thinLabels(markers);
+    thin();
+    map.on("moveend", thin);
+    return () => {
+      map.off("moveend", thin);
+      markers.forEach((m) => m.remove());
+    };
+  }, [units, mapReady]);
+
+  // Zoom to the open area once its units are here
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !ready || !view) return;
+    const bounds = view.focus ?? boundsOf(units);
+    if (!bounds) return;
+    const wide = map.getContainer().clientWidth >= 640;
+    const side = wide ? 56 : 20;
+    // The colour key covers the lower edge of a ward map
+    const bottom = view.path.length >= 3 ? (wide ? 110 : 156) : side;
+    map.fitBounds(bounds, { padding: { top: wide ? side : 48, right: side, bottom, left: side }, duration: 900 });
+    // Opening a ward keeps the same path, and so keeps the map where the visitor left it.
+  }, [view?.path, view?.focus, units, ready, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Highlight whichever unit is under the pointer, here or in the list
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !hovered) return;
+    const targets = ["units", "around"].map((source) => ({ source, id: hovered }));
+    targets.forEach((t) => map.setFeatureState(t, { hover: true }));
+    return () => {
+      if (mapRef.current === map) targets.forEach((t) => map.setFeatureState(t, { hover: false }));
+    };
+  }, [hovered, mapReady]);
+
   // Highlight whichever ward is selected
   useEffect(() => {
     if (!mapReady) return;
-    mapRef.current?.setFilter("units-selected", [
-      "==",
-      ["get", "unit_code"],
-      selectedCode ?? "",
-    ]);
+    mapRef.current?.setFilter("units-selected", ["==", ["get", "unit_code"], selectedCode ?? ""]);
   }, [selectedCode, mapReady]);
 
-  const count = units.features.length;
+  useEffect(() => {
+    if (!mapReady || !reports) return;
+    (mapRef.current?.getSource("reports") as maplibregl.GeoJSONSource).setData(reports);
+  }, [reports, mapReady]);
+
+  // Show the pin of the report being written, and move close enough to check it
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !pin) return;
+    const marker = new maplibregl.Marker({ color: "#0b6fa4", draggable: true })
+      .setLngLat([pin.lon, pin.lat])
+      .addTo(map);
+    marker.on("dragend", () => {
+      const { lat, lng } = marker.getLngLat();
+      latest.current.onPin({ lat, lon: lng });
+    });
+    if (map.getZoom() < PIN_ZOOM || !map.getBounds().contains([pin.lon, pin.lat])) {
+      map.easeTo({ center: [pin.lon, pin.lat], zoom: Math.max(map.getZoom(), PIN_ZOOM) });
+    }
+    return () => {
+      marker.remove();
+    };
+  }, [pin, mapReady]);
+
+  const reportCount = reports?.features.length ?? 0;
 
   return (
-    <div className="relative h-full w-full">
+    <div className="h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute left-3 top-3 z-10 flex max-w-80 flex-col gap-2 rounded bg-white/90 p-3 text-sm text-black shadow">
-        <div className="font-semibold">Nepal Risk Portal</div>
-        <div className="flex gap-2">
-          {Object.entries(PRESETS).map(([label, preset]) => (
-            <button
-              key={label}
-              onClick={() => onNavigate({ ...preset })}
-              className="rounded bg-blue-600 px-2 py-1 text-white hover:bg-blue-700"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <Breadcrumb path={view.path} onNavigate={(path) => onNavigate({ path })} />
-        <div role="status" className="text-xs text-gray-600">
-          {load === "loading" &&
-            (slow
-              ? "Waking up the demo server. The first visit can take about a minute..."
-              : `Loading ${many}...`)}
-          {load === "ready" && `${count} ${count === 1 ? one : many}. Click a ${one} to open it.`}
-          {typeof load === "object" && (
-            <>
-              Could not load {many}: {load.error}.{" "}
-              <button onClick={() => setAttempt((n) => n + 1)} className="text-blue-700 underline">
-                Try again
-              </button>
-            </>
-          )}
-        </div>
-        <p className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">
-          Early demo, not an official risk assessment. Do not use it for safety decisions.
+      {reporting ? (
+        <p className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-ink-deep px-3 py-2 text-sm text-white">
+          {pin ? "Drag the pin to correct it" : "Click the map to place your pin"}
         </p>
-        <p className="text-[11px] text-gray-500">
-          {level === "ward"
-            ? "Colours rank wards by modelled hazard, from published maps. Blue is lower, red is higher, grey has no data."
-            : "Ward colours appear once you open a palika."}
-        </p>
-      </div>
+      ) : (
+        reportCount > 0 && (
+          <p className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-md bg-white px-3 py-1.5 text-sm shadow-[0_1px_4px_rgb(15_37_43/0.25)]">
+            <span aria-hidden="true" className="h-3 w-3 rounded-full bg-water" />
+            {reportCount} citizen {reportCount === 1 ? "report" : "reports"}
+            <span className="-ml-1 hidden sm:inline">in the last 30 days</span>
+          </p>
+        )
+      )}
     </div>
   );
 }
