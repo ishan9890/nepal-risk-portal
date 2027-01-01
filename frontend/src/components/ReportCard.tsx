@@ -12,6 +12,8 @@ type Props = {
 export default function ReportCard({ report, aiTriage, act }: Props) {
   const [hazard, setHazard] = useState<ReportHazard>(report.hazard_type);
   const [summary, setSummary] = useState(report.public_summary ?? "");
+  // Deleting takes a second press
+  const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,41 +28,40 @@ export default function ReportCard({ report, aiTriage, act }: Props) {
   const save = (status: ReportStatus) =>
     run("PATCH", path, { status, hazard_type: hazard, public_summary: summary });
 
-  const button = "rounded px-3 py-1 disabled:opacity-50";
-  const plain = `${button} bg-gray-200 hover:bg-gray-300`;
+  const plain = "btn btn-line";
   const noText = summary.trim() === "";
 
   return (
-    <article className="space-y-3 rounded bg-white p-4 text-sm shadow">
+    <article className="space-y-4 rounded-lg bg-white p-5">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
-          <div className="font-semibold">{report.area ?? "Unknown area"}</div>
-          <div className="text-xs text-gray-600">
-            {new Date(report.created_at).toLocaleString("en-GB")} ·{" "}
+          <h2 className="heading">{report.area ?? "Unknown area"}</h2>
+          <div className="text-sm text-ink-soft">
+            {new Date(report.created_at).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" })}, at{" "}
             <a
               href={`https://www.openstreetmap.org/?mlat=${report.lat}&mlon=${report.lon}#map=17/${report.lat}/${report.lon}`}
               target="_blank"
               rel="noreferrer"
-              className="text-blue-700 underline"
+              className="text-link tabular-nums text-ink"
             >
               {report.lat.toFixed(5)}, {report.lon.toFixed(5)}
             </a>
           </div>
         </div>
         {report.similar_reports > 0 && (
-          <span className="h-fit rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">
+          <span className="h-fit rounded-md bg-caution-wash px-2.5 py-1 text-sm">
             {report.similar_reports} similar within 500 m
           </span>
         )}
       </div>
 
       <div>
-        <div className="text-xs font-semibold text-gray-600">What the visitor wrote (never public)</div>
-        <p className="whitespace-pre-line break-words rounded bg-gray-100 p-2">{report.description}</p>
+        <div className="mb-1 text-sm text-ink-soft">What the visitor wrote (never public)</div>
+        <p className="whitespace-pre-line break-words rounded-md bg-wash px-3 py-2.5">{report.description}</p>
       </div>
 
       {report.ai_severity && (
-        <p className="rounded bg-violet-50 p-2 text-xs text-violet-900">
+        <p className="rounded-md border border-line px-3 py-2 text-sm">
           AI suggestion: {report.ai_hazard_category ? HAZARD_LABELS[report.ai_hazard_category].en : "unknown"},{" "}
           {report.ai_severity} severity, {Math.round((report.ai_confidence ?? 0) * 100)}% confident.{" "}
           {report.ai_reasoning}
@@ -68,11 +69,11 @@ export default function ReportCard({ report, aiTriage, act }: Props) {
       )}
 
       <label className="block">
-        <span className="text-xs font-semibold text-gray-600">Hazard</span>
+        <span className="text-sm text-ink-soft">Hazard</span>
         <select
           value={hazard}
           onChange={(e) => setHazard(e.target.value as ReportHazard)}
-          className="mt-1 block rounded border border-gray-300 bg-white p-1"
+          className="field mt-1 max-w-64"
         >
           {REPORT_HAZARDS.map((key) => (
             <option key={key} value={key}>
@@ -83,7 +84,7 @@ export default function ReportCard({ report, aiTriage, act }: Props) {
       </label>
 
       <label className="block">
-        <span className="text-xs font-semibold text-gray-600">
+        <span className="text-sm text-ink-soft">
           Text for the public map. Leave out names, phone numbers and house details.
         </span>
         <textarea
@@ -91,17 +92,17 @@ export default function ReportCard({ report, aiTriage, act }: Props) {
           maxLength={1000}
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
-          className="mt-1 block w-full rounded border border-gray-300 p-2"
+          className="field mt-1"
         />
       </label>
       {noText && (
-        <button type="button" onClick={() => setSummary(report.description)} className="text-xs text-blue-700 underline">
+        <button type="button" onClick={() => setSummary(report.description)} className="text-link text-sm">
           Start from the visitor&apos;s text
         </button>
       )}
 
       {error && (
-        <p role="alert" className="rounded bg-red-50 p-2 text-red-800">
+        <p role="alert" className="rounded-md bg-alarm-wash px-3 py-2 text-alarm">
           {error}
         </p>
       )}
@@ -110,7 +111,7 @@ export default function ReportCard({ report, aiTriage, act }: Props) {
         <button
           disabled={busy || noText}
           onClick={() => save("verified")}
-          className={`${button} bg-green-700 text-white hover:bg-green-800`}
+          className="btn btn-ink"
         >
           {report.status === "verified" ? "Save changes" : "Publish on the map"}
         </button>
@@ -126,13 +127,15 @@ export default function ReportCard({ report, aiTriage, act }: Props) {
         )}
         {report.status === "rejected" && (
           <button
+            onBlur={() => setSure(false)}
             disabled={busy}
             onClick={() => {
-              if (window.confirm("Delete this report permanently? This cannot be undone.")) void run("DELETE", path);
+              if (sure) void run("DELETE", path);
+              else setSure(true);
             }}
-            className={`${button} bg-red-700 text-white hover:bg-red-800`}
+            className="btn bg-alarm text-white hover:bg-[#7f1f26]"
           >
-            Delete permanently
+            {sure ? "Delete for good, no undo" : "Delete permanently"}
           </button>
         )}
         {aiTriage && (

@@ -6,7 +6,7 @@ export type AdminLevel = "province" | "district" | "municipality" | "ward";
 export type Bounds = [number, number, number, number];
 
 /** One step of the breadcrumb below "Nepal". */
-export type Crumb = { code: string; name: string };
+export type Crumb = { code: string; name: string; name_ne?: string | null };
 
 /** The area on screen. An empty path is the whole country. */
 export type MapView = {
