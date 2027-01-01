@@ -56,7 +56,7 @@ function HazardTab({
       <section>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="heading">{title}</h2>
-          <span className="tabular-nums">{score !== null ? `${score} out of 100` : ""}</span>
+          <span className="tabular-nums">{score !== null ? `${Math.round(score)} out of 100` : ""}</span>
         </div>
         <p className="text-xl font-medium leading-snug">{rankLabel(score)}</p>
         <div className="mt-2">
@@ -90,7 +90,7 @@ function HazardTab({
                     <dd>
                       <RankStrip score={own} />
                     </dd>
-                    <dd className="text-right tabular-nums">{own ?? "No data"}</dd>
+                    <dd className="text-right tabular-nums">{own !== null ? Math.round(own) : "No data"}</dd>
                   </div>
                   {detail && <dd className="mt-0.5 text-sm text-ink-soft">{detail}</dd>}
                 </div>

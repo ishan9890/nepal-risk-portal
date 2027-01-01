@@ -10,7 +10,7 @@ export const NEPAL: Place = { path: [], ward: null };
 const VALLEY_KEY = "kathmandu-valley";
 export const KATHMANDU_VALLEY: Place = {
   path: [{ code: "NP03", name: "Bagmati", name_ne: "बागमती" }],
-  focus: [85.2, 27.6, 85.5, 27.8],
+  focus: [85.18, 27.54, 85.56, 27.82],
   ward: null,
 };
 
@@ -27,6 +27,9 @@ export function placeUrl(place: Place): string {
 }
 
 export const placeKeyFromUrl = () => new URLSearchParams(window.location.search).get("place");
+
+/** The districts of the valley, by code. */
+export const VALLEY_DISTRICTS = ["NP0325", "NP0326", "NP0327"];
 
 const names = new Map<string, Crumb>();
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { levelFor, type UnitCollection, type UnitProperties } from "@/lib/admin";
-import { KATHMANDU_VALLEY, locate, resolvePlace, wardNumber, type Place } from "@/lib/place";
+import { KATHMANDU_VALLEY, locate, resolvePlace, VALLEY_DISTRICTS, wardNumber, type Place } from "@/lib/place";
 import { computeScore, type Weights } from "@/lib/risk";
 import type { LoadState } from "@/lib/useUnits";
 import Icon from "./icons";
@@ -94,7 +94,11 @@ export default function PlaceList({
         : { path: [...place.path, { code: u.unit_code, name: u.name_en, name_ne: u.name_ne }], ward: null },
     );
 
-  const all = units.features.map(({ properties: u }) => ({ u, score: isWard ? computeScore(u, weights) : null }));
+  // The valley is a part of Bagmati, so only its own districts are listed
+  const listed = place.focus
+    ? units.features.filter((f) => VALLEY_DISTRICTS.includes(f.properties.unit_code))
+    : units.features;
+  const all = listed.map(({ properties: u }) => ({ u, score: isWard ? computeScore(u, weights) : null }));
   const text = filter.trim().toLowerCase();
   const rows = all.filter(({ u }) => !text || u.name_en.toLowerCase().includes(text) || u.name_ne?.includes(text));
   if (isWard && byScore) rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));

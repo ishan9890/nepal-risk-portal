@@ -174,8 +174,8 @@ export default function RiskMap({
           "fill-opacity": [
             "interpolate", ["linear"], ["zoom"],
             9, ["case", isWard, 0.9, 1],
-            12, ["case", isWard, 0.72, 0.7],
-            15, ["case", isWard, 0.4, 0.3],
+            12, ["case", isWard, 0.72, 0.35],
+            15, ["case", isWard, 0.4, 0.2],
           ],
           // Areas without a score stay out of the hazard colours, so they never look like a rating.
           "fill-color": [
