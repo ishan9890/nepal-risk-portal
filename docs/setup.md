@@ -183,7 +183,7 @@ cd frontend
 npm run dev
 ```
 
-Open http://localhost:3000. You should see Nepal with the status text "7 provinces". Click Bagmati, Kathmandu and then Kathmandu Metropolitan City to reach its wards. Click a ward to open the drawer, and drag the hazard-weight sliders to recolor the wards. The breadcrumb takes you back up.
+Open http://localhost:3000. You should see Nepal with a list of "7 provinces". Click Bagmati, Kathmandu and then Kathmandu Metropolitan City to reach its wards. Click a ward to open its page, and use "Change the mix" on the map to recolor the wards. The breadcrumb takes you back up.
 
 ## Testing and verification
 
@@ -217,8 +217,8 @@ Manual checklist:
 1. `GET /api/v1/health` returns `status: ok`.
 2. `GET /api/v1/admin-units?level=municipality&simplify=0.001` returns 753 features.
 3. `GET /api/v1/admin-units/NP0327101-11` (Kathmandu ward 11) lists the sample Thapathali flooding incident.
-4. The map loads with "7 provinces". Clicking a province, district and palika drills down to its wards, the breadcrumb steps back up, and clicking a ward opens the drawer.
-5. Moving a hazard-weight slider recolors the wards.
+4. The map loads with "7 provinces". Clicking a province, district and palika drills down to its wards, the path above the place name steps back up, and clicking a ward opens its page.
+5. Choosing a hazard in the map key, or changing the mix, recolors the wards.
 6. "Report a hazard" places a pin and sends a report. It appears at http://localhost:3000/admin, and on the map only after it is published there.
 
 Continuous integration and frontend tests are not set up yet.

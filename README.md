@@ -25,9 +25,10 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 ## Key features
 
-- **Province to ward drill-down.** Click through all 7 provinces, 77 districts and 753 local levels (palikas) down to 6,709 wards, and use the breadcrumb to step back up. Each click loads only the area you open. Wards are drawn as a colour-coded choropleth; larger areas stay neutral because they have no score.
-- **Adjustable weights.** Three sliders change how much flood, landslide and earthquake count. The open wards recolour instantly because the score is computed in the browser.
-- **Ward Intelligence Drawer.** Click any ward to see its hazard scores and the modelled values behind them, census population, Nepali and English names, incident history and a rainfall forecast with an alert level.
+- **Province to ward drill-down.** Go through all 7 provinces, 77 districts and 753 local levels (palikas) down to 6,709 wards, on the map or in the list beside it. Step back up with the path above the place name, or sideways by clicking a neighbouring area. Each step loads only the area you open. Wards are drawn as a colour-coded choropleth; larger areas stay neutral because they have no score.
+- **Find my ward, and links to any place.** Your location opens your own ward directly. Every area and ward has its own address, so it can be bookmarked and shared, and the back button works.
+- **Choose what the colours show.** Colour the wards by one hazard, or by all three in a mix you set with sliders. The open wards recolour instantly because the score is computed in the browser.
+- **Ward pages.** Open any ward to see where it stands against the rest of Nepal and the other wards of its palika, the modelled values behind each score, census population, past disasters and a rainfall forecast with an alert level.
 - **AI preparedness brief.** A bilingual (English and Nepali) brief for residents or officials, grounded in the ward's own data and retrieved guidance documents, with citations. When there are no shelter records it says so instead of inventing locations.
 - **Citizen hazard reports.** Anyone can pin a hazard on the map, without an account. An admin reviews each report and writes the text the public sees; approved reports show for 30 days, with the place rounded to about 100 m.
 - **Spatial API.** A FastAPI service with GeoJSON output, point-in-ward lookup, outline simplification and interactive OpenAPI docs.
@@ -38,7 +39,7 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 ## Screenshots
 
-| Kathmandu Metropolitan City at ward level | Ward drawer with an AI preparedness brief |
+| Kathmandu Metropolitan City at ward level | Ward with an AI preparedness brief |
 |---|---|
 | ![Kathmandu wards coloured by score, with the breadcrumb and weight sliders (older version with demo scores)](docs/images/map-kathmandu.jpg) | ![Ward drawer showing rainfall forecast and a generated preparedness brief](docs/images/ward-brief.jpg) |
 
@@ -48,7 +49,7 @@ The ward is the smallest unit of local government in Nepal and the level where p
 
 ```
  Browser (Next.js)
-   |  MapLibre map, ward drawer, risk sliders
+   |  MapLibre map, place list, ward pages
    |  HTTP (JSON / GeoJSON)
    v
  FastAPI service  ------>  Open-Meteo, MET Norway (rainfall forecast)
@@ -73,7 +74,7 @@ Design principles:
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, MapLibre GL JS 4, Recharts |
+| Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, MapLibre GL JS 4 |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2 (async), GeoAlchemy2, Pydantic 2 |
 | Database | PostgreSQL with PostGIS and pgvector (Supabase), Alembic migrations |
 | AI | Google Gemini for embeddings and the grounded ward brief |
@@ -91,7 +92,7 @@ nepal-risk-portal/
 │   ├── seed_data/      # sample incidents and guidance documents
 │   └── tests/          # pytest suite
 ├── frontend/
-│   └── src/            # Next.js app, map and drawer components, API client
+│   └── src/            # Next.js app, map and panel components, API client
 ├── docs/               # setup and deployment guides, API reference, data sources, screenshots
 └── render.yaml         # hosting configuration for the API
 ```
@@ -184,7 +185,7 @@ Frontend tests and continuous integration are not set up yet.
 | Spatial database, migrations and seed scripts | Done |
 | Real administrative boundaries down to ward level | Done |
 | Spatial API, rainfall endpoint, BIPAD incident sync | Done |
-| Ward map, intelligence drawer and risk weight sliders | Done |
+| Ward map, ward pages and adjustable hazard mix | Done |
 | Bilingual AI preparedness brief | Done |
 | Document search over guidance documents | Being verified |
 | Province to ward drill-down | Done |
